@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:auth_buttons/auth_buttons.dart';
 
 import 'constants.dart';
 
@@ -19,7 +18,7 @@ class AuthenticationLayout extends StatelessWidget {
   final bool busy;
 
   const AuthenticationLayout({
-    Key? key,
+    super.key,
     required this.title,
     required this.subtitle,
     required this.mainButtonTitle,
@@ -33,7 +32,7 @@ class AuthenticationLayout extends StatelessWidget {
     this.validationMessage,
     this.showTermsText = false,
     this.busy = false,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -154,31 +153,63 @@ class AuthenticationLayout extends StatelessWidget {
             )
           ),
           verticalSpaceRegular,
-          AppleAuthButton(
+          _SignInButton(
             onPressed: onSignInWithApple ?? () {},
-            // darkMode: true,
             text: 'CONTINUE WITH APPLE',
-            style: const AuthButtonStyle(
-              buttonType: AuthButtonType.secondary,
-              height: 50,
-              separator: 30,
-              textStyle: TextStyle(color: Colors.white),
-            ),
+            icon: Icons.apple,
+            color: Colors.black,
           ),
           verticalSpaceRegular,
-          GoogleAuthButton(
+          _SignInButton(
             onPressed: onSignInWithGoogle ?? () {},
             text: 'CONTINUE WITH GOOGLE',
-            style: const AuthButtonStyle(
-              buttonColor: Color(0xff4285F4),
-              buttonType: AuthButtonType.secondary,
-              height: 50,
-              separator: 20,
-              iconBackground: Colors.white,
-              textStyle: TextStyle(color: Colors.white),
-            ),
-          )
+            icon: Icons.g_mobiledata,
+            color: const Color(0xff4285F4),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _SignInButton extends StatelessWidget {
+  final void Function() onPressed;
+  final String text;
+  final IconData icon;
+  final Color color;
+
+  const _SignInButton({
+    required this.onPressed,
+    required this.text,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 50,
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: color,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        child: Row(children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Icon(icon, color: color, size: 32),
+          ),
+          Expanded(child: Text(text, textAlign: TextAlign.center)),
+          const SizedBox(width: 42),
+        ]),
       ),
     );
   }

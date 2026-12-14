@@ -43,7 +43,7 @@ class ChangePasswordPageState extends State<ChangePasswordPage> {
               child: ElevatedButton(
                 onPressed: () => changePassword(context),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.7),
+                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
                   elevation: 0,
                 ),
                 child: const Text(
@@ -101,7 +101,7 @@ class PasswordFieldState extends State<PasswordField> {
               obscureText: hidden,
               decoration: InputDecoration(
                 filled: true,
-                fillColor: Theme.of(context).colorScheme.primary.withOpacity(0.05),
+                fillColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.05),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16.0 * 1.5, vertical: 16.0
                 ),

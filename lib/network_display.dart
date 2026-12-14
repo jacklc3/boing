@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'friend_card.dart';
+import 'stream_utils.dart';
 
 Query<Map<String, dynamic>> idUpdate(Query<Map<String, dynamic>> query) {
   return query;
@@ -48,29 +49,35 @@ class NetworkDisplay extends StatelessWidget {
             );
           return noDataWidget;
         }
-        if (snapshot.data![group].isEmpty) {
+        final List ids = snapshot.data![group];
+        if (ids.isEmpty) {
           return noDataWidget;
         }
         return StreamBuilder(
-          stream: queryUpdate(FirebaseFirestore.instance
-            .collection("data")
-            .where(FieldPath.documentId, whereIn: snapshot.data![group]))
-            .snapshots(),
+          stream: combineLatestLists([
+            for (final idChunk in chunk(ids, 30))
+              queryUpdate(FirebaseFirestore.instance
+                .collection("data")
+                .where(FieldPath.documentId, whereIn: idChunk))
+                .snapshots()
+                .map((query) => query.docs),
+          ]).map((docs) => docs..sort((a, b) => a.id.compareTo(b.id))),
           builder: (context, reqSnapshot) {
             if (reqSnapshot.connectionState == ConnectionState.waiting) {
               return const Center(
                 child: CircularProgressIndicator(),
               );
             }
-            if (!reqSnapshot.hasData || reqSnapshot.data!.docs.isEmpty) {
+            if (!reqSnapshot.hasData || reqSnapshot.data!.isEmpty) {
               return noDataWidget;
             }
+            final docs = reqSnapshot.data!;
             return ListView.builder(
-              itemCount: reqSnapshot.data!.docs.length,
+              itemCount: docs.length,
               itemBuilder: (context, index) {
                 return InkWell(
                   onTap: tapCallback == null ? null
-                    : () => tapCallback!(reqSnapshot.data!.docs[index].id),
+                    : () => tapCallback!(docs[index].id),
                   child: Container( 
                     decoration: const BoxDecoration(
                       border: Border(
@@ -79,14 +86,14 @@ class NetworkDisplay extends StatelessWidget {
                     ),
                     child: Row(children: <Widget>[
                       Expanded(child: FriendCard(
-                        name: reqSnapshot.data!.docs[index].data()["name"],
-                        home: reqSnapshot.data!.docs[index].data()["status"],
-                        photo: reqSnapshot.data!.docs[index].data()["photo"],
+                        name: docs[index].data()["name"],
+                        home: docs[index].data()["status"],
+                        photo: docs[index].data()["photo"],
                       )),
                       if (tickBuilder != null)
-                        tickBuilder!(reqSnapshot.data!.docs[index].id),
+                        tickBuilder!(docs[index].id),
                       if (crossBuilder != null)
-                        crossBuilder!(reqSnapshot.data!.docs[index].id),
+                        crossBuilder!(docs[index].id),
                     ])
                   )
                 );

@@ -6,7 +6,7 @@ import 'package:uuid/uuid.dart';
 import 'authentication_layout.dart';
 
 class SignUpPage extends StatefulWidget {
-  static route() => MaterialPageRoute(
+  static MaterialPageRoute<void> route() => MaterialPageRoute(
         builder: (context) => const SignUpPage(),
       );
   const SignUpPage({super.key});
@@ -37,7 +37,7 @@ class SignUpPageState extends State<SignUpPage> {
           email: emailController.text.trim(),
           password: passwordController.text.trim()
         ).then((uc) => uc.user?.updateDisplayName(nameController.text.trim()));
-      String qrid = Uuid().v4();
+      String qrid = const Uuid().v4();
       await FirebaseFirestore.instance.collection("network")
         .doc(FirebaseAuth.instance.currentUser!.uid).set({
           "requests": [],

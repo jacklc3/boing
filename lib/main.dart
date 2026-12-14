@@ -1,6 +1,9 @@
+import 'dart:developer';
+
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'home_page.dart';
 import 'firebase_options.dart';
@@ -11,6 +14,11 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  try {
+    await GoogleSignIn.instance.initialize();
+  } catch (e) {
+    log(e.toString());
+  }
   runApp(const Application());
 }
 

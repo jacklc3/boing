@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class UpdateProfilePage extends StatelessWidget {
-  const UpdateProfilePage({Key? key}) : super(key: key);
+  const UpdateProfilePage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +48,7 @@ class UpdateProfilePage extends StatelessWidget {
                     ElevatedButton(
                       onPressed: () {},
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.redAccent.withOpacity(0.1),
+                        backgroundColor: Colors.redAccent.withValues(alpha: 0.1),
                         elevation: 0,
                         foregroundColor: Colors.red,
                         shape: const StadiumBorder(),

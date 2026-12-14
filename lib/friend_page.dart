@@ -108,7 +108,7 @@ class FriendPage extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: () {},
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.7),
+                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
                       elevation: 0,
                     ),
                     child: const Text(
@@ -124,7 +124,7 @@ class FriendPage extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: () {},
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.7),
+                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
                       elevation: 0,
                     ),
                     child: const Text(
@@ -142,7 +142,7 @@ class FriendPage extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: () => deleteFriendConfirm(context),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red.withOpacity(0.2),
+                      backgroundColor: Colors.red.withValues(alpha: 0.2),
                       elevation: 0,
                       side: BorderSide.none,
                       shape: const StadiumBorder()

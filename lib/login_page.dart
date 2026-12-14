@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/services.dart';
 
 import 'authentication_layout.dart';
 import 'signup_page.dart';
 
 class LoginPage extends StatefulWidget {
-  static route() => MaterialPageRoute(
+  static MaterialPageRoute<void> route() => MaterialPageRoute(
         builder: (context) => const LoginPage(),
       );
   const LoginPage({super.key});
@@ -82,21 +81,17 @@ class LoginPageState extends State<LoginPage> {
   Future<void> useGoogleAuthentication() async {
     setState(() { busy = true; });
     try {
-      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
-      if (googleUser == null) {
-        setState(() { busy = false; });
-        return;
-      }
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final GoogleSignInAccount googleUser = await GoogleSignIn.instance.authenticate();
       final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
+        idToken: googleUser.authentication.idToken,
       );
       await FirebaseAuth.instance.signInWithCredential(credential);
       setState(() { busy = false; });
-    } on PlatformException catch (e) {
+    } on GoogleSignInException catch (e) {
       setState(() {
-        validationMessage = e.message ?? "Platform error occured";
+        if (e.code != GoogleSignInExceptionCode.canceled) {
+          validationMessage = e.description ?? "Google sign in failed";
+        }
         busy = false;
       });
     } on FirebaseAuthException catch (e) {

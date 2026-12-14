@@ -23,6 +23,7 @@ class HomePage extends StatefulWidget {
 
 class HomePageState extends State<HomePage> {
   final Location mLocation = Location();
+  final geocoding.Geocoding mGeocoding = geocoding.Geocoding();
   StreamSubscription<LocationData>? mLocationSub;
   String location = "";
 
@@ -84,7 +85,8 @@ class HomePageState extends State<HomePage> {
     permissionGranted = await mLocation.hasPermission();
     if (permissionGranted == PermissionStatus.denied) {
       permissionGranted = await mLocation.requestPermission();
-      if (permissionGranted != PermissionStatus.granted) {
+      if (permissionGranted != PermissionStatus.granted &&
+          permissionGranted != PermissionStatus.grantedLimited) {
         return;
       }
     }
@@ -93,26 +95,24 @@ class HomePageState extends State<HomePage> {
   }
 
   Future<void> getLocation(LocationData locationData) async {
-    if (locationData.latitude != null && locationData.longitude != null) {
-      List<geocoding.Placemark> placemarks = await geocoding
-          .placemarkFromCoordinates(locationData.latitude!, locationData.longitude!);
-      if (placemarks.isNotEmpty) {
-        geocoding.Placemark placemark = placemarks.first;
-        String loc = "";
-        if (placemark.country != null) {
-          if (placemark.locality != null && placemark.locality!.isNotEmpty) {
-            loc = "${placemark.locality!}, ${placemark.country!}";
-          } else if (placemark.subAdministrativeArea != null &&
-              placemark.subAdministrativeArea!.isNotEmpty) {
-            loc = "${placemark.subAdministrativeArea!}, ${placemark.country!}";
-          }
+    List<geocoding.Placemark> placemarks = await mGeocoding
+        .placemarkFromCoordinates(locationData.latitude, locationData.longitude);
+    if (placemarks.isNotEmpty) {
+      geocoding.Placemark placemark = placemarks.first;
+      String loc = "";
+      if (placemark.country != null) {
+        if (placemark.locality != null && placemark.locality!.isNotEmpty) {
+          loc = "${placemark.locality!}, ${placemark.country!}";
+        } else if (placemark.subAdministrativeArea != null &&
+            placemark.subAdministrativeArea!.isNotEmpty) {
+          loc = "${placemark.subAdministrativeArea!}, ${placemark.country!}";
         }
-        if (mounted && loc != "" && loc != location) {
-          setState(() {
-            location = loc;
-          });
-          uploadDataToDB();
-        }
+      }
+      if (mounted && loc != "" && loc != location) {
+        setState(() {
+          location = loc;
+        });
+        uploadDataToDB();
       }
     }
   }

@@ -182,7 +182,7 @@ class ProfilePageState extends State<ProfilePage> {
                         builder: (BuildContext context) => const ChangePasswordPage()
                       )),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.7),
+                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
                         elevation: 0,
                       ),
                       child: const Text(
