@@ -12,7 +12,7 @@ enum UserStatus { exists, friends, requested, bad, self }
 String toMessage(UserStatus status) {
   switch (status) {
     case UserStatus.exists:
-      return "User addded";
+      return "User added";
     case UserStatus.friends:
       return "User already friends";
     case UserStatus.requested:
@@ -294,7 +294,7 @@ class QrScannerPageState extends State<QrScannerPage> {
     textController.clear(); 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text("Manually Add User"),
         content: TextField(
           controller: textController,
@@ -311,14 +311,14 @@ class QrScannerPageState extends State<QrScannerPage> {
         ),
         actions: <Widget>[
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () {
               sendRequest(textController.text, context);
               textController.clear();
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
             },
             child: const Text('Confirm'),
           ),
@@ -350,10 +350,10 @@ class QrScannerPageState extends State<QrScannerPage> {
         .collection("network")
         .doc(foundUid)
         .get();
-      Map<String, dynamic> networkData =
-          networkDoc.data() as Map<String, dynamic>;
+      Map<String, dynamic>? networkData =
+          networkDoc.data() as Map<String, dynamic>?;
 
-      if (!networkDoc.exists) {
+      if (!networkDoc.exists || networkData == null) {
         status = UserStatus.bad;
       } else if (networkDoc.id == uid) {
         status = UserStatus.self;

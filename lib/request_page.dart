@@ -18,41 +18,31 @@ class RequestPage extends StatelessWidget {
       body: NetworkDisplay(
         group: "requests",
         noDataWidget: const Center(child: Text("No new requests")),
-        tickBuilder: (snapshot, index) =>
+        tickBuilder: (requesterUid) =>
           IconButton(
             icon: const Icon(Icons.check),
             tooltip: "Confirm",
             onPressed: () async {
-              FirebaseFirestore.instance
-                .collection("network")
-                .doc(FirebaseAuth.instance.currentUser!.uid)
-                .set({
-                  "requests": FieldValue.arrayRemove([
-                    snapshot.data!["requests"][index]
-                  ])},
-                  SetOptions(merge: true),
-                );
-              FirebaseFirestore.instance
-                .collection("network")
-                .doc(FirebaseAuth.instance.currentUser!.uid)
-                .set({
-                  "friends": FieldValue.arrayUnion([
-                    snapshot.data!["requests"][index]
-                  ])},
-                  SetOptions(merge: true),
-                );
-              FirebaseFirestore.instance
-                .collection("network")
-                .doc(snapshot.data!["requests"][index])
-                .set({
-                  "friends": FieldValue.arrayUnion([
-                    FirebaseAuth.instance.currentUser!.uid
-                  ])},
-                  SetOptions(merge: true),
-                );
+              String uid = FirebaseAuth.instance.currentUser!.uid;
+              var network = FirebaseFirestore.instance.collection("network");
+              var batch = FirebaseFirestore.instance.batch();
+              batch.set(
+                network.doc(uid),
+                {
+                  "requests": FieldValue.arrayRemove([requesterUid]),
+                  "friends": FieldValue.arrayUnion([requesterUid]),
+                },
+                SetOptions(merge: true),
+              );
+              batch.set(
+                network.doc(requesterUid),
+                {"friends": FieldValue.arrayUnion([uid])},
+                SetOptions(merge: true),
+              );
+              await batch.commit();
             }
           ),
-        crossBuilder: (snapshot, index) =>
+        crossBuilder: (requesterUid) =>
           IconButton(
             icon: const Icon(Icons.close),
             tooltip: "Ignore",
@@ -62,7 +52,7 @@ class RequestPage extends StatelessWidget {
                 .doc(FirebaseAuth.instance.currentUser!.uid)
                 .update({
                   "requests": FieldValue.arrayRemove([
-                    snapshot.data!["requests"][index]
+                    requesterUid
                   ])
                 });
             },

@@ -6,6 +6,7 @@ import 'package:location/location.dart';
 import 'package:geocoding/geocoding.dart' as geocoding;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:uuid/uuid.dart';
 
 import 'friends_page.dart';
 import 'network_display.dart';
@@ -28,7 +29,44 @@ class HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    ensureUserRecords();
     initLocation();
+  }
+
+  @override
+  void dispose() {
+    mLocationSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> ensureUserRecords() async {
+    var currentUser = FirebaseAuth.instance.currentUser!;
+    var dataRef = FirebaseFirestore.instance
+      .collection("data")
+      .doc(currentUser.uid);
+    var networkRef = FirebaseFirestore.instance
+      .collection("network")
+      .doc(currentUser.uid);
+    try {
+      var data = (await dataRef.get()).data();
+      if (data?["qrid"] == null) {
+        await dataRef.set({
+            if (data?["name"] == null && currentUser.displayName != null)
+              "name": currentUser.displayName,
+            "qrid": const Uuid().v4(),
+          },
+          SetOptions(merge: true),
+        );
+      }
+      if (!(await networkRef.get()).exists) {
+        await networkRef.set({
+          "requests": [],
+          "friends": [],
+        });
+      }
+    } catch (e) {
+      log(e.toString());
+    }
   }
 
   void initLocation() async {
@@ -69,7 +107,7 @@ class HomePageState extends State<HomePage> {
             loc = "${placemark.subAdministrativeArea!}, ${placemark.country!}";
           }
         }
-        if (loc != "" && loc != location) {
+        if (mounted && loc != "" && loc != location) {
           setState(() {
             location = loc;
           });
@@ -81,7 +119,7 @@ class HomePageState extends State<HomePage> {
 
   Future<void> uploadDataToDB() async {
     try {
-      FirebaseFirestore.instance.collection("data")
+      await FirebaseFirestore.instance.collection("data")
         .doc(FirebaseAuth.instance.currentUser!.uid)
         .set({
           "location": location,

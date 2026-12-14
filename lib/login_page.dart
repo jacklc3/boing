@@ -83,16 +83,25 @@ class LoginPageState extends State<LoginPage> {
     setState(() { busy = true; });
     try {
       final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
-      final GoogleSignInAuthentication? googleAuth = await googleUser?.authentication;
+      if (googleUser == null) {
+        setState(() { busy = false; });
+        return;
+      }
+      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth?.accessToken,
-        idToken: googleAuth?.idToken,
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
       );
       await FirebaseAuth.instance.signInWithCredential(credential);
       setState(() { busy = false; });
     } on PlatformException catch (e) {
-      setState(() { 
+      setState(() {
         validationMessage = e.message ?? "Platform error occured";
+        busy = false;
+      });
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        validationMessage = e.message ?? "Google sign in failed";
         busy = false;
       });
     }

@@ -35,7 +35,7 @@ class ProfilePageState extends State<ProfilePage> {
       String url = await storageRef.getDownloadURL();
 
       await FirebaseFirestore.instance.collection("data").doc(currentUser.uid)
-          .update({"picture": url});
+          .update({"photo": url});
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

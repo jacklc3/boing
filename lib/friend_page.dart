@@ -33,7 +33,10 @@ class FriendPage extends StatelessWidget {
             );
           }
 
-          var data = snapshot.data!.data()!;
+          var data = snapshot.data!.data();
+          if (data == null) {
+            return const Center(child: Text("User not found"));
+          }
           String? photo = data["photo"];
           return Container(
             padding: const EdgeInsets.all(15),

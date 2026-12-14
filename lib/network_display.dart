@@ -11,8 +11,8 @@ Query<Map<String, dynamic>> idUpdate(Query<Map<String, dynamic>> query) {
 class NetworkDisplay extends StatelessWidget {
   final String group;
   final Widget noDataWidget;
-  final Widget Function(AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>>, int)? tickBuilder;
-  final Widget Function(AsyncSnapshot<DocumentSnapshot<Map<String, dynamic>>>, int)? crossBuilder;
+  final Widget Function(String uid)? tickBuilder;
+  final Widget Function(String uid)? crossBuilder;
   final void Function(String)? tapCallback;
   final Query<Map<String, dynamic>> Function(Query<Map<String, dynamic>>) queryUpdate;
 
@@ -83,8 +83,10 @@ class NetworkDisplay extends StatelessWidget {
                         home: reqSnapshot.data!.docs[index].data()["status"],
                         photo: reqSnapshot.data!.docs[index].data()["photo"],
                       )),
-                      if (tickBuilder != null) tickBuilder!(snapshot, index),
-                      if (crossBuilder != null) crossBuilder!(snapshot, index),
+                      if (tickBuilder != null)
+                        tickBuilder!(reqSnapshot.data!.docs[index].id),
+                      if (crossBuilder != null)
+                        crossBuilder!(reqSnapshot.data!.docs[index].id),
                     ])
                   )
                 );
