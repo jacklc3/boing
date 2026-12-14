@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:intl/intl.dart';
 import 'constants.dart';
+import 'functions.dart';
 
 class FriendPage extends StatelessWidget {
   final String uid;
@@ -75,12 +75,21 @@ class FriendPage extends StatelessWidget {
                 Text(
                   data["name"] ?? "",
                   style: Theme.of(context).textTheme.headlineMedium),
-                Text(
-                  "Last online: ${
-                    data["time"] == null ? "--"
-                      : DateFormat('MM/dd/yyyy, hh:mm a').format(data["time"].toDate())
-                  }",
-                  style: Theme.of(context).textTheme.bodyMedium),
+                StreamBuilder(
+                  stream: FirebaseFirestore.instance
+                    .collection("locations")
+                    .doc(uid)
+                    .snapshots(),
+                  builder: (context, locationSnapshot) {
+                    Timestamp? time = locationSnapshot.data?.data()?["time"];
+                    return Text(
+                      "Last online: ${
+                        time == null ? "--"
+                          : DateFormat('MM/dd/yyyy, hh:mm a').format(time.toDate())
+                      }",
+                      style: Theme.of(context).textTheme.bodyMedium);
+                  }
+                ),
                 const SizedBox(height: 10),
                 Align(
                   alignment: Alignment.center,
@@ -165,34 +174,27 @@ class FriendPage extends StatelessWidget {
   void deleteFriendConfirm(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Are you sure?'),
         content: const Text('Deleting friends cannot be undone'),
         actions: <Widget>[
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () async {
-              FirebaseFirestore.instance
-                .collection("network")
-                .doc(FirebaseAuth.instance.currentUser!.uid)
-                .set({
-                  "friends": FieldValue.arrayRemove([uid])},
-                  SetOptions(merge: true),
-                );
-              FirebaseFirestore.instance
-                .collection("network")
-                .doc(uid)
-                .set({
-                  "friends": FieldValue.arrayRemove([
-                    FirebaseAuth.instance.currentUser!.uid
-                  ])},
-                  SetOptions(merge: true),
-                );
-              Navigator.pop(context);
-              Navigator.pop(context);
+              var navigator = Navigator.of(context);
+              var messenger = ScaffoldMessenger.of(context);
+              navigator.pop();
+              try {
+                await functions.httpsCallable("removeFriend").call({"uid": uid});
+                navigator.pop();
+              } catch (e) {
+                messenger.showSnackBar(const SnackBar(
+                  content: Text("Failed to delete friend"),
+                ));
+              }
             },
             child: const Text('Confirm'),
           ),

@@ -47,7 +47,9 @@
 	<true/>
   <key>NSLocationWhenInUseUsageDescription</key>
   <string>We need your location for boinging into others.</string>
-  <key>NSLocationAlwaysUsageDescription</key>
-  <string>We need your location for boinging into others.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Boing uses your camera to scan friends' QR codes.</string>
+  <key>NSPhotoLibraryUsageDescription</key>
+  <string>Boing uses your photos so you can choose a profile picture.</string>
 </dict>
 </plist>

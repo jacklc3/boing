@@ -5,19 +5,20 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:uuid/uuid.dart';
 
-enum UserStatus { exists, friends, requested, bad, self }
+import 'functions.dart';
+
+enum UserStatus { added, friends, requested, notFound, self }
 
 String toMessage(UserStatus status) {
   switch (status) {
-    case UserStatus.exists:
+    case UserStatus.added:
       return "User added";
     case UserStatus.friends:
       return "User already friends";
     case UserStatus.requested:
       return "User already requested";
-    case UserStatus.bad:
+    case UserStatus.notFound:
       return "User not found";
     case UserStatus.self:
       return "Cannot add yourself";
@@ -93,7 +94,7 @@ class QrScannerPageState extends State<QrScannerPage> {
           child: !scanning
             ? StreamBuilder(
               stream: FirebaseFirestore.instance
-                .collection("data")
+                .collection("private")
                 .doc(FirebaseAuth.instance.currentUser!.uid)
                 .snapshots(),
               builder: (context, snapshot) {
@@ -259,29 +260,28 @@ class QrScannerPageState extends State<QrScannerPage> {
   }
 
   void resetQrId(BuildContext context) {
-    var currentUser = FirebaseAuth.instance.currentUser!;
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Reset QR Code?'),
         content:
           const Text('This will invalidate your old QR code. Are you sure?'),
         actions: <Widget>[
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
-              String qrid = const Uuid().v4();
-              FirebaseFirestore.instance
-                .collection("data")
-                .doc(currentUser.uid)
-                .update({"qrid": qrid});
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                content: Text("New QR Code generated"),
-              ));
-              Navigator.of(context).pop();
+            onPressed: () async {
+              var messenger = ScaffoldMessenger.of(context);
+              Navigator.pop(dialogContext);
+              String message = "New QR Code generated";
+              try {
+                await functions.httpsCallable("resetQrId").call();
+              } catch (e) {
+                message = "Failed to reset QR Code";
+              }
+              messenger.showSnackBar(SnackBar(content: Text(message)));
             },
             child: const Text('Confirm'),
           ),
@@ -328,58 +328,24 @@ class QrScannerPageState extends State<QrScannerPage> {
   }
 
   void sendRequest(String qrid, BuildContext context) async {
-    UserStatus status;
-    String uid = FirebaseAuth.instance.currentUser!.uid;
-
     if (qrid.trim().isEmpty) {
       return;
     }
 
-    var querySnapshot = await FirebaseFirestore.instance
-      .collection("data")
-      .where("qrid", isEqualTo: qrid.trim())
-      .limit(1)
-      .get();
-
-    if (querySnapshot.docs.isEmpty) {
-      status = UserStatus.bad;
-    } else {
-      String foundUid = querySnapshot.docs.first.id;
-
-      DocumentSnapshot networkDoc = await FirebaseFirestore.instance
-        .collection("network")
-        .doc(foundUid)
-        .get();
-      Map<String, dynamic>? networkData =
-          networkDoc.data() as Map<String, dynamic>?;
-
-      if (!networkDoc.exists || networkData == null) {
-        status = UserStatus.bad;
-      } else if (networkDoc.id == uid) {
-        status = UserStatus.self;
-      } else if (networkData.keys.contains("friends") &&
-          networkData["friends"].contains(uid)) {
-        status = UserStatus.friends;
-      } else if (networkData.keys.contains("requests") &&
-          networkData["requests"].contains(uid)) {
-        status = UserStatus.requested;
-      } else {
-        status = UserStatus.exists;
-      }
-
-      if (status == UserStatus.exists) {
-        FirebaseFirestore.instance
-          .collection("network")
-          .doc(networkDoc.id)
-          .update({"requests": FieldValue.arrayUnion([uid])
-        });
-      }
+    String message;
+    try {
+      var result = await functions
+        .httpsCallable("sendFriendRequest")
+        .call({"qrid": qrid.trim()});
+      message = toMessage(UserStatus.values.byName(result.data));
+    } catch (e) {
+      message = "Failed to send request";
     }
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(toMessage(status)),
+          content: Text(message),
           duration: const Duration(seconds: 2),
         )
       );

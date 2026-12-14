@@ -6,9 +6,6 @@ import 'authentication_layout.dart';
 import 'signup_page.dart';
 
 class LoginPage extends StatefulWidget {
-  static MaterialPageRoute<void> route() => MaterialPageRoute(
-        builder: (context) => const LoginPage(),
-      );
   const LoginPage({super.key});
 
   @override

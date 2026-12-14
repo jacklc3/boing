@@ -38,8 +38,12 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
-# Firebase CLI metadata
-firebase.json
-
 # Flutter performance jank metrics
 flutter_jank_metrics_*.json
+
+# Firebase
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log

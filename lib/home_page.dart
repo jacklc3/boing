@@ -6,9 +6,9 @@ import 'package:location/location.dart';
 import 'package:geocoding/geocoding.dart' as geocoding;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:uuid/uuid.dart';
 
 import 'friends_page.dart';
+import 'functions.dart';
 import 'network_display.dart';
 import 'profile_page.dart';
 import 'friend_page.dart';
@@ -26,6 +26,7 @@ class HomePageState extends State<HomePage> {
   final geocoding.Geocoding mGeocoding = geocoding.Geocoding();
   StreamSubscription<LocationData>? mLocationSub;
   String location = "";
+  List<String> nearby = [];
 
   @override
   void initState() {
@@ -41,28 +42,19 @@ class HomePageState extends State<HomePage> {
   }
 
   Future<void> ensureUserRecords() async {
-    var currentUser = FirebaseAuth.instance.currentUser!;
-    var dataRef = FirebaseFirestore.instance
-      .collection("data")
-      .doc(currentUser.uid);
-    var networkRef = FirebaseFirestore.instance
-      .collection("network")
-      .doc(currentUser.uid);
     try {
-      var data = (await dataRef.get()).data();
-      if (data?["qrid"] == null) {
-        await dataRef.set({
-            if (data?["name"] == null && currentUser.displayName != null)
-              "name": currentUser.displayName,
-            "qrid": const Uuid().v4(),
-          },
-          SetOptions(merge: true),
-        );
-      }
-      if (!(await networkRef.get()).exists) {
-        await networkRef.set({
-          "requests": [],
-          "friends": [],
+      await functions.httpsCallable("ensureUserRecords").call();
+    } catch (e) {
+      log(e.toString());
+    }
+  }
+
+  Future<void> refreshNearby() async {
+    try {
+      var result = await functions.httpsCallable("friendsNearby").call();
+      if (mounted) {
+        setState(() {
+          nearby = List<String>.from(result.data);
         });
       }
     } catch (e) {
@@ -119,17 +111,16 @@ class HomePageState extends State<HomePage> {
 
   Future<void> uploadDataToDB() async {
     try {
-      await FirebaseFirestore.instance.collection("data")
+      await FirebaseFirestore.instance.collection("locations")
         .doc(FirebaseAuth.instance.currentUser!.uid)
         .set({
           "location": location,
           "time": FieldValue.serverTimestamp()
-        },
-        SetOptions(merge: true),
-      );
+        });
     } catch (e) {
       log(e.toString()); // Add snackbar
     }
+    await refreshNearby();
   }
 
   @override
@@ -138,6 +129,13 @@ class HomePageState extends State<HomePage> {
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         title: const Text("Boing!!!"),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: "Refresh",
+            onPressed: refreshNearby,
+          ),
+        ],
       ),
       drawer: Drawer(
         child: ListView(children: <Widget>[
@@ -155,7 +153,7 @@ class HomePageState extends State<HomePage> {
             trailing: const Icon(Icons.people),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (BuildContext context) => const FriendsPage()
-            ))
+            )).then((_) => refreshNearby())
           ),
           ListTile(
             title: const Text("Profile"),
@@ -191,14 +189,12 @@ class HomePageState extends State<HomePage> {
           ),
         ),
         Expanded(
-          child: NetworkDisplay(
-            group: "friends",
+          child: ProfileList(
+            ids: nearby,
             noDataWidget: const Center(child: Text("Time to make some friends")),
-            queryUpdate: (query) =>
-              query.where("location", isEqualTo: location),
             tapCallback: (uid) => Navigator.of(context).push(MaterialPageRoute(
               builder: (BuildContext context) => FriendPage(uid: uid)
-            )),
+            )).then((_) => refreshNearby()),
           )
         ),
       ])

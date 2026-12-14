@@ -22,7 +22,11 @@ class ProfilePageState extends State<ProfilePage> {
   final ImagePicker _picker = ImagePicker();
   
   Future<void> uploadProfilePicture() async {
-    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+    final XFile? image = await _picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1024,
+      maxHeight: 1024,
+    );
     if (image == null) return;
 
     File file = File(image.path);
@@ -31,7 +35,10 @@ class ProfilePageState extends State<ProfilePage> {
     try {
       String refPath = 'profile_pictures/${currentUser.uid}.jpg';
       var storageRef = FirebaseStorage.instance.ref(refPath);
-      await storageRef.putFile(file);
+      await storageRef.putFile(
+        file,
+        SettableMetadata(contentType: image.mimeType ?? "image/jpeg"),
+      );
       String url = await storageRef.getDownloadURL();
 
       await FirebaseFirestore.instance.collection("data").doc(currentUser.uid)
@@ -113,7 +120,7 @@ class ProfilePageState extends State<ProfilePage> {
                       bottom: 0,
                       right: 0,
                       child: GestureDetector(
-                        onTap: uploadProfilePicture, // <--- CALLS THE FUNCTION
+                        onTap: uploadProfilePicture,
                         child: Container(
                           width: 35,
                           height: 35,
@@ -151,16 +158,31 @@ class ProfilePageState extends State<ProfilePage> {
                     )
                   ],
                 ),
-                Text(
-                  "Last online: ${
-                    data["time"] == null ? "--"
-                      : DateFormat('MM/dd/yyyy, hh:mm a').format(data["time"].toDate())
-                  }",
-                  style: Theme.of(context).textTheme.bodyMedium),
-                const SizedBox(height: 20),
-                UserInfoField(
-                  label: "Location:",
-                  info: data["location"] ?? ""
+                StreamBuilder(
+                  stream: FirebaseFirestore.instance
+                    .collection("locations")
+                    .doc(currentUser.uid)
+                    .snapshots(),
+                  builder: (context, locationSnapshot) {
+                    var location = locationSnapshot.data?.data();
+                    Timestamp? time = location?["time"];
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          "Last online: ${
+                            time == null ? "--"
+                              : DateFormat('MM/dd/yyyy, hh:mm a').format(time.toDate())
+                          }",
+                          style: Theme.of(context).textTheme.bodyMedium),
+                        const SizedBox(height: 20),
+                        UserInfoField(
+                          label: "Location:",
+                          info: location?["location"] ?? ""
+                        ),
+                      ],
+                    );
+                  }
                 ),
                 UserInfoField(
                   label: "Email:",
@@ -222,7 +244,7 @@ class ProfilePageState extends State<ProfilePage> {
     var currentUser = FirebaseAuth.instance.currentUser!;
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Are you sure?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -234,21 +256,31 @@ class ProfilePageState extends State<ProfilePage> {
         ),
         actions: <Widget>[
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               if (controller.text != currentUser.email) {
                 return;
               }
-              FirebaseFirestore.instance.collection("data").doc(currentUser.uid).delete();
-              FirebaseFirestore.instance.collection("network").doc(currentUser.uid).delete();
-              currentUser.delete();
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              var navigator = Navigator.of(context);
+              var messenger = ScaffoldMessenger.of(context);
+              navigator.pop();
+              try {
+                await currentUser.delete();
+              } on FirebaseAuthException catch (e) {
+                messenger.showSnackBar(SnackBar(
+                  content: Text(e.code == "requires-recent-login"
+                    ? "Please sign out and sign back in to delete your account"
+                    : "Failed to delete account"),
+                ));
+                return;
+              }
+              messenger.showSnackBar(const SnackBar(
                 content: Text("Account deleted"),
               ));
-              Navigator.of(context).popUntil((route) => route.isFirst);
+              navigator.popUntil((route) => route.isFirst);
             },
             child: const Text('Confirm'),
           ),

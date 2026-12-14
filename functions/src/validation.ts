@@ -1,0 +1,40 @@
+import { CallableRequest, HttpsError } from "firebase-functions/v2/https";
+
+export function requireAuth(request: CallableRequest): string {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "Sign in required");
+  }
+  return request.auth.uid;
+}
+
+export function requireString(
+  data: unknown,
+  field: string,
+  maxLength = 128,
+): string {
+  const value = (data as Record<string, unknown> | null)?.[field];
+  if (typeof value !== "string") {
+    throw new HttpsError("invalid-argument", `${field} must be a string`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > maxLength) {
+    throw new HttpsError("invalid-argument", `${field} has an invalid length`);
+  }
+  return trimmed;
+}
+
+export function requireUid(data: unknown): string {
+  const uid = requireString(data, "uid");
+  if (uid.includes("/")) {
+    throw new HttpsError("invalid-argument", "uid is invalid");
+  }
+  return uid;
+}
+
+export function requireOtherUid(data: unknown, caller: string): string {
+  const uid = requireUid(data);
+  if (uid === caller) {
+    throw new HttpsError("invalid-argument", "uid must not be your own");
+  }
+  return uid;
+}
