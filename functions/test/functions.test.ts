@@ -13,8 +13,8 @@ import {
   call,
   clearFirestore,
   createUser,
-  eventually,
   rejectsWith,
+  signedInAt,
   TestUser,
 } from "./helpers";
 
@@ -50,6 +50,7 @@ describe("Cloud Functions", () => {
       "removeFriend",
       "resetQrId",
       "friendsNearby",
+      "deleteAccount",
     ]) {
       it(`${name} requires auth`, async () => {
         await rejectsWith(call(name, undefined, { uid: "x", qrid: "x" }),
@@ -323,8 +324,31 @@ describe("Cloud Functions", () => {
     });
   });
 
-  describe("onUserDeleted", () => {
-    it("removes the user from others and deletes their records", async () => {
+  describe("deleteAccount", () => {
+    const minutesAgo = (minutes: number) =>
+      Math.floor(Date.now() / 1000) - minutes * 60;
+
+    async function authUserExists(uid: string): Promise<boolean> {
+      return auth.getUser(uid).then(() => true, () => false);
+    }
+
+    it("requires a recent sign-in", async () => {
+      const alice = await ensured("Alice");
+      await rejectsWith(
+        call("deleteAccount", signedInAt(alice, minutesAgo(6))),
+        "FAILED_PRECONDITION");
+      strictEqual(await authUserExists(alice.uid), true);
+      strictEqual((await dataRef(alice.uid).get()).exists, true);
+      deepStrictEqual(await network(alice.uid), { friends: [], requests: [] });
+    });
+
+    it("accepts a sign-in under five minutes old", async () => {
+      const alice = await ensured();
+      await call("deleteAccount", signedInAt(alice, minutesAgo(4)));
+      strictEqual(await authUserExists(alice.uid), false);
+    });
+
+    it("removes the user from others and deletes everything", async () => {
       const alice = await ensured("Alice");
       const bob = await ensured();
       const carol = await ensured();
@@ -336,25 +360,24 @@ describe("Cloud Functions", () => {
         contentType: "image/jpeg",
       });
 
-      await auth.deleteUser(alice.uid);
+      await call("deleteAccount", alice);
 
-      await eventually(async () => {
-        deepStrictEqual(await network(bob.uid),
-          { friends: [carol.uid], requests: [] });
-        deepStrictEqual(await network(carol.uid),
-          { friends: [], requests: [bob.uid] });
-        for (const ref of [dataRef, privateRef, locationRef, networkRef]) {
-          strictEqual((await ref(alice.uid).get()).exists, false);
-        }
-        deepStrictEqual(await profilePicture(alice.uid).exists(), [false]);
-      });
+      deepStrictEqual(await network(bob.uid),
+        { friends: [carol.uid], requests: [] });
+      deepStrictEqual(await network(carol.uid),
+        { friends: [], requests: [bob.uid] });
+      for (const ref of [dataRef, privateRef, locationRef, networkRef]) {
+        strictEqual((await ref(alice.uid).get()).exists, false);
+      }
+      deepStrictEqual(await profilePicture(alice.uid).exists(), [false]);
+      strictEqual(await authUserExists(alice.uid), false);
     });
 
-    it("succeeds for a user without records", async () => {
+    it("deletes a user without records", async () => {
       const bob = await ensured();
       const user = await createUser();
-      await auth.deleteUser(user.uid);
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await call("deleteAccount", user);
+      strictEqual(await authUserExists(user.uid), false);
       deepStrictEqual(await network(bob.uid), { friends: [], requests: [] });
     });
   });

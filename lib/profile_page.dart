@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -9,6 +10,7 @@ import 'dart:io';
 import 'package:intl/intl.dart';
 
 import 'change_password_page.dart';
+import 'functions.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -268,15 +270,16 @@ class ProfilePageState extends State<ProfilePage> {
               var messenger = ScaffoldMessenger.of(context);
               navigator.pop();
               try {
-                await currentUser.delete();
-              } on FirebaseAuthException catch (e) {
+                await functions.httpsCallable("deleteAccount").call();
+              } on FirebaseFunctionsException catch (e) {
                 messenger.showSnackBar(SnackBar(
-                  content: Text(e.code == "requires-recent-login"
+                  content: Text(e.code == "failed-precondition"
                     ? "Please sign out and sign back in to delete your account"
                     : "Failed to delete account"),
                 ));
                 return;
               }
+              await FirebaseAuth.instance.signOut();
               messenger.showSnackBar(const SnackBar(
                 content: Text("Account deleted"),
               ));

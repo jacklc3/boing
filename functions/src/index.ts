@@ -1,6 +1,5 @@
 import "./config";
 
-export { onUserDeleted } from "./auth";
 export {
   acceptFriendRequest,
   declineFriendRequest,
@@ -8,4 +7,4 @@ export {
   removeFriend,
   sendFriendRequest,
 } from "./network";
-export { ensureUserRecords, resetQrId } from "./users";
+export { deleteAccount, ensureUserRecords, resetQrId } from "./users";

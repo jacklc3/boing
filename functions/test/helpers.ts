@@ -36,6 +36,14 @@ export async function createUser(displayName?: string): Promise<TestUser> {
   return { uid: body.localId, idToken: body.idToken };
 }
 
+export function signedInAt(user: TestUser, authTime: number): TestUser {
+  const [header, payload] = user.idToken.split(".");
+  const claims = JSON.parse(Buffer.from(payload, "base64url").toString());
+  const forged = Buffer.from(JSON.stringify({ ...claims, auth_time: authTime }))
+    .toString("base64url");
+  return { uid: user.uid, idToken: `${header}.${forged}.` };
+}
+
 export async function call<T = unknown>(
   name: string,
   user: TestUser | undefined,
@@ -79,18 +87,4 @@ export async function clearFirestore(): Promise<void> {
     `http://${FIRESTORE_HOST}/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
     { method: "DELETE" },
   );
-}
-
-export async function eventually(check: () => Promise<void>): Promise<void> {
-  const deadline = Date.now() + 15000;
-  for (;;) {
-    try {
-      return await check();
-    } catch (error) {
-      if (Date.now() > deadline) {
-        throw error;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  }
 }

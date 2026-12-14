@@ -11,7 +11,7 @@ import {
   privateRef,
   profilePicture,
 } from "./admin";
-import { requireAuth } from "./validation";
+import { requireAuth, requireRecentSignIn } from "./validation";
 
 export async function deleteRecordsFor(uid: string): Promise<void> {
   const network = db.collection("network");
@@ -41,6 +41,12 @@ export async function deleteRecordsFor(uid: string): Promise<void> {
   await writer.close();
   await profilePicture(uid).delete({ ignoreNotFound: true });
 }
+
+export const deleteAccount = onCall(async (request) => {
+  const uid = requireRecentSignIn(request);
+  await deleteRecordsFor(uid);
+  await auth.deleteUser(uid);
+});
 
 export const ensureUserRecords = onCall(async (request) => {
   const uid = requireAuth(request);

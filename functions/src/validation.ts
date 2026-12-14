@@ -7,6 +7,18 @@ export function requireAuth(request: CallableRequest): string {
   return request.auth.uid;
 }
 
+export function requireRecentSignIn(
+  request: CallableRequest,
+  maxAgeSeconds = 5 * 60,
+): string {
+  const uid = requireAuth(request);
+  const signedInAt = request.auth?.token.auth_time ?? 0;
+  if (Date.now() / 1000 - signedInAt > maxAgeSeconds) {
+    throw new HttpsError("failed-precondition", "Recent sign-in required");
+  }
+  return uid;
+}
+
 export function requireString(
   data: unknown,
   field: string,
