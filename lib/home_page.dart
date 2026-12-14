@@ -2,16 +2,23 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'package:flutter/material.dart';
-import 'package:location/location.dart';
-import 'package:geocoding/geocoding.dart' as geocoding;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'background_location.dart';
+import 'background_location_page.dart';
 import 'friends_page.dart';
 import 'functions.dart';
+import 'location_service.dart';
+import 'nearby.dart';
 import 'network_display.dart';
+import 'position_reporter.dart';
 import 'profile_page.dart';
 import 'friend_page.dart';
+import 'push_notifications.dart';
+import 'settings_page.dart';
 
 
 class HomePage extends StatefulWidget {
@@ -21,24 +28,66 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => HomePageState();
 }
 
-class HomePageState extends State<HomePage> {
-  final Location mLocation = Location();
-  final geocoding.Geocoding mGeocoding = geocoding.Geocoding();
-  StreamSubscription<LocationData>? mLocationSub;
+class HomePageState extends State<HomePage> with WidgetsBindingObserver {
+  static const Duration foregroundInterval = Duration(minutes: 10);
+  static const String backgroundExplainedKey = "backgroundLocationExplained";
+
+  final PositionReporter reporter = PositionReporter();
+  final String uid = FirebaseAuth.instance.currentUser!.uid;
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> nearbyStream =
+    FirebaseFirestore.instance.collection("nearby").doc(uid).snapshots();
+  Timer? locationTimer;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? settingsSub;
+  bool paused = false;
+  bool reporting = false;
   String location = "";
-  List<String> nearby = [];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     ensureUserRecords();
-    initLocation();
+    settingsSub = FirebaseFirestore.instance.collection("settings").doc(uid)
+      .snapshots().listen(updatePaused);
+    startServices();
+  }
+
+  Future<void> startServices() async {
+    await initLocation();
+    if (mounted) {
+      await PushNotifications.instance.start(context);
+    }
   }
 
   @override
   void dispose() {
-    mLocationSub?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    locationTimer?.cancel();
+    settingsSub?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && locationTimer != null) {
+      reportLocation();
+    }
+  }
+
+  void updatePaused(DocumentSnapshot<Map<String, dynamic>> settings) {
+    final nowPaused = settings.data()?["paused"] == true;
+    final resumed = paused && !nowPaused;
+    paused = nowPaused;
+    if (resumed) {
+      reporter.last = null;
+      reportLocation();
+    }
+  }
+
+  Future<void> signOut() async {
+    locationTimer?.cancel();
+    await PushNotifications.instance.signOut();
+    await FirebaseAuth.instance.signOut();
   }
 
   Future<void> ensureUserRecords() async {
@@ -49,78 +98,67 @@ class HomePageState extends State<HomePage> {
     }
   }
 
-  Future<void> refreshNearby() async {
+  Future<void> initLocation() async {
+    if (!await Geolocator.isLocationServiceEnabled() && mounted) {
+      showLocationServiceHint();
+    }
+    final permission = await requestForegroundLocation();
+    if (!canLocate(permission) || !mounted) {
+      return;
+    }
+    locationTimer = Timer.periodic(foregroundInterval, (_) => reportLocation());
+    reportLocation();
+    if (permission == LocationPermission.whileInUse) {
+      await explainBackgroundLocation();
+    }
+    await syncBackgroundUpdates();
+  }
+
+  Future<void> explainBackgroundLocation() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (preferences.getBool(backgroundExplainedKey) == true || !mounted) {
+      return;
+    }
+    final navigator = Navigator.of(context);
+    await preferences.setBool(backgroundExplainedKey, true);
+    await navigator.push(MaterialPageRoute<bool>(
+      builder: (BuildContext context) => const BackgroundLocationPage()
+    ));
+  }
+
+  void showLocationServiceHint() {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text("Turn on location to see friends nearby"),
+      action: SnackBarAction(
+        label: "Settings",
+        onPressed: Geolocator.openLocationSettings,
+      ),
+    ));
+  }
+
+  Future<void> reportLocation() async {
+    if (paused || reporting) {
+      return;
+    }
+    reporting = true;
     try {
-      var result = await functions.httpsCallable("friendsNearby").call();
-      if (mounted) {
+      final position = await currentPosition();
+      if (position == null || !reporter.needsReport(
+          position.latitude, position.longitude, DateTime.now())) {
+        return;
+      }
+      final reported =
+        await reporter.report(uid, position.latitude, position.longitude);
+      if (mounted && reported != null) {
         setState(() {
-          nearby = List<String>.from(result.data);
+          location = reported.label;
         });
       }
     } catch (e) {
       log(e.toString());
+    } finally {
+      reporting = false;
     }
-  }
-
-  void initLocation() async {
-    bool serviceEnabled;
-    PermissionStatus permissionGranted;
-
-    serviceEnabled = await mLocation.serviceEnabled();
-    if (!serviceEnabled) {
-      serviceEnabled = await mLocation.requestService();
-      if (!serviceEnabled) {
-        return;
-      }
-    }
-
-    permissionGranted = await mLocation.hasPermission();
-    if (permissionGranted == PermissionStatus.denied) {
-      permissionGranted = await mLocation.requestPermission();
-      if (permissionGranted != PermissionStatus.granted &&
-          permissionGranted != PermissionStatus.grantedLimited) {
-        return;
-      }
-    }
-
-    mLocationSub = mLocation.onLocationChanged.listen(getLocation);
-  }
-
-  Future<void> getLocation(LocationData locationData) async {
-    List<geocoding.Placemark> placemarks = await mGeocoding
-        .placemarkFromCoordinates(locationData.latitude, locationData.longitude);
-    if (placemarks.isNotEmpty) {
-      geocoding.Placemark placemark = placemarks.first;
-      String loc = "";
-      if (placemark.country != null) {
-        if (placemark.locality != null && placemark.locality!.isNotEmpty) {
-          loc = "${placemark.locality!}, ${placemark.country!}";
-        } else if (placemark.subAdministrativeArea != null &&
-            placemark.subAdministrativeArea!.isNotEmpty) {
-          loc = "${placemark.subAdministrativeArea!}, ${placemark.country!}";
-        }
-      }
-      if (mounted && loc != "" && loc != location) {
-        setState(() {
-          location = loc;
-        });
-        uploadDataToDB();
-      }
-    }
-  }
-
-  Future<void> uploadDataToDB() async {
-    try {
-      await FirebaseFirestore.instance.collection("locations")
-        .doc(FirebaseAuth.instance.currentUser!.uid)
-        .set({
-          "location": location,
-          "time": FieldValue.serverTimestamp()
-        });
-    } catch (e) {
-      log(e.toString()); // Add snackbar
-    }
-    await refreshNearby();
   }
 
   @override
@@ -129,13 +167,6 @@ class HomePageState extends State<HomePage> {
       appBar: AppBar(
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         title: const Text("Boing!!!"),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: "Refresh",
-            onPressed: refreshNearby,
-          ),
-        ],
       ),
       drawer: Drawer(
         child: ListView(children: <Widget>[
@@ -153,7 +184,7 @@ class HomePageState extends State<HomePage> {
             trailing: const Icon(Icons.people),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (BuildContext context) => const FriendsPage()
-            )).then((_) => refreshNearby())
+            ))
           ),
           ListTile(
             title: const Text("Profile"),
@@ -163,12 +194,17 @@ class HomePageState extends State<HomePage> {
             ))
           ),
           ListTile(
+            title: const Text("Settings"),
+            trailing: const Icon(Icons.settings),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              builder: (BuildContext context) =>
+                SettingsPage(position: reporter.last)
+            ))
+          ),
+          ListTile(
             title: const Text("Log Out"),
             trailing: const Icon(Icons.exit_to_app),
-            onTap: () {
-              mLocationSub?.cancel();
-              FirebaseAuth.instance.signOut();
-            }
+            onTap: signOut,
           ),
         ])
       ),
@@ -189,12 +225,24 @@ class HomePageState extends State<HomePage> {
           ),
         ),
         Expanded(
-          child: ProfileList(
-            ids: nearby,
-            noDataWidget: const Center(child: Text("Time to make some friends")),
-            tapCallback: (uid) => Navigator.of(context).push(MaterialPageRoute(
-              builder: (BuildContext context) => FriendPage(uid: uid)
-            )).then((_) => refreshNearby()),
+          child: StreamBuilder(
+            stream: nearbyStream,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final nearby = parseNearby(snapshot.data?.data(), DateTime.now());
+              return ProfileList(
+                ids: [for (final friend in nearby) friend.uid],
+                subtitles: {
+                  for (final friend in nearby) friend.uid: friend.location,
+                },
+                noDataWidget: const Center(child: Text("No friends nearby yet")),
+                tapCallback: (uid) => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (BuildContext context) => FriendPage(uid: uid)
+                )),
+              );
+            },
           )
         ),
       ])

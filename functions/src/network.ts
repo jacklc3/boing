@@ -1,7 +1,9 @@
 import { DocumentSnapshot, Transaction } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { db, locationRef, networkRef } from "./admin";
+import { db, networkRef } from "./admin";
+import { updatePair } from "./pairs";
+import { defaultSender } from "./sender";
 import { requireAuth, requireOtherUid, requireString } from "./validation";
 
 export type RequestResult =
@@ -67,7 +69,7 @@ export const sendFriendRequest = onCall(
     if (target === uid) {
       return "self";
     }
-    return db.runTransaction(async (tx) => {
+    const result = await db.runTransaction(async (tx) => {
       const [own, theirs] = await getNetworks(tx, uid, target);
       if (theirs.friends.includes(uid)) {
         return "friends";
@@ -77,14 +79,19 @@ export const sendFriendRequest = onCall(
       }
       if (own.requests.includes(target)) {
         befriend(tx, uid, own, target, theirs);
-      } else {
-        writeNetwork(tx, target, {
-          friends: theirs.friends,
-          requests: adding(theirs.requests, uid),
-        });
+        return "befriended";
       }
+      writeNetwork(tx, target, {
+        friends: theirs.friends,
+        requests: adding(theirs.requests, uid),
+      });
       return "added";
     });
+    if (result === "befriended") {
+      await updatePair(uid, target, defaultSender());
+      return "added";
+    }
+    return result;
   });
 
 export const acceptFriendRequest = onCall(async (request) => {
@@ -97,6 +104,7 @@ export const acceptFriendRequest = onCall(async (request) => {
     }
     befriend(tx, uid, own, requester, theirs);
   });
+  await updatePair(uid, requester, defaultSender());
 });
 
 export const declineFriendRequest = onCall(async (request) => {
@@ -133,29 +141,5 @@ export const removeFriend = onCall(async (request) => {
       });
     }
   });
-});
-
-export const friendsNearby = onCall(async (request) => {
-  const uid = requireAuth(request);
-  const [location, network] = await db.getAll(
-    locationRef(uid),
-    networkRef(uid),
-  );
-  const city = location.get("location");
-  const { friends } = readNetwork(network);
-  if (typeof city !== "string" || friends.length === 0) {
-    return [];
-  }
-  const snapshots = await db.getAll(
-    ...friends.flatMap((friend) => [locationRef(friend), networkRef(friend)]),
-  );
-  const nearby: string[] = [];
-  for (let i = 0; i < snapshots.length; i += 2) {
-    const [friendLocation, friendNetwork] = snapshots.slice(i, i + 2);
-    if (friendLocation.get("location") === city &&
-        readNetwork(friendNetwork).friends.includes(uid)) {
-      nearby.push(friendLocation.id);
-    }
-  }
-  return nearby.sort();
+  await updatePair(uid, friend, defaultSender());
 });

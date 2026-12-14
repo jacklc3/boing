@@ -7,17 +7,22 @@ import {
   dataRef,
   db,
   locationRef,
+  nearbyRef,
   networkRef,
+  positionRef,
   privateRef,
   profilePicture,
+  settingsRef,
 } from "./admin";
 import { requireAuth, requireRecentSignIn } from "./validation";
 
 export async function deleteRecordsFor(uid: string): Promise<void> {
   const network = db.collection("network");
-  const [friendOf, requestedBy] = await Promise.all([
+  const [friendOf, requestedBy, pairs, devices] = await Promise.all([
     network.where("friends", "array-contains", uid).get(),
     network.where("requests", "array-contains", uid).get(),
+    db.collection("pairs").where("users", "array-contains", uid).get(),
+    db.collection("devices").where("uid", "==", uid).get(),
   ]);
   const writer = db.bulkWriter();
   const others = new Set(
@@ -30,11 +35,27 @@ export async function deleteRecordsFor(uid: string): Promise<void> {
       requests: FieldValue.arrayRemove(uid),
     });
   }
+  for (const pair of pairs.docs) {
+    for (const other of pair.get("users") as string[]) {
+      if (other !== uid) {
+        writer.set(nearbyRef(other), {
+          friends: { [uid]: FieldValue.delete() },
+        }, { merge: true });
+      }
+    }
+    writer.delete(pair.ref);
+  }
+  for (const device of devices.docs) {
+    writer.delete(device.ref);
+  }
   for (const ref of [
     dataRef(uid),
     privateRef(uid),
     locationRef(uid),
     networkRef(uid),
+    positionRef(uid),
+    settingsRef(uid),
+    nearbyRef(uid),
   ]) {
     writer.delete(ref);
   }

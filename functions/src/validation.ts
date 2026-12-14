@@ -50,3 +50,11 @@ export function requireOtherUid(data: unknown, caller: string): string {
   }
   return uid;
 }
+
+export function requireFid(data: unknown): string {
+  const fid = requireString(data, "fid");
+  if (!/^[A-Za-z0-9_-]+$/.test(fid)) {
+    throw new HttpsError("invalid-argument", "fid is invalid");
+  }
+  return fid;
+}

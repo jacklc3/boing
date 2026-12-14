@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 
 import 'change_password_page.dart';
 import 'functions.dart';
+import 'push_notifications.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -279,6 +280,7 @@ class ProfilePageState extends State<ProfilePage> {
                 ));
                 return;
               }
+              await PushNotifications.instance.stop();
               await FirebaseAuth.instance.signOut();
               messenger.showSnackBar(const SnackBar(
                 content: Text("Account deleted"),

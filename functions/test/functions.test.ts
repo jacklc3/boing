@@ -49,7 +49,6 @@ describe("Cloud Functions", () => {
       "declineFriendRequest",
       "removeFriend",
       "resetQrId",
-      "friendsNearby",
       "deleteAccount",
     ]) {
       it(`${name} requires auth`, async () => {
@@ -272,55 +271,6 @@ describe("Cloud Functions", () => {
       const code = await qrid(alice.uid);
       match(code, UUID);
       notStrictEqual(code, old);
-    });
-  });
-
-  describe("friendsNearby", () => {
-    const time = Timestamp.now();
-
-    async function at(user: TestUser, location: string) {
-      await locationRef(user.uid).set({ location, time });
-    }
-
-    it("returns mutual friends in the caller's city", async () => {
-      const [alice, bob, carol, dave, erin, frank] = await Promise.all(
-        Array.from({ length: 6 }, () => ensured()));
-      await setNetwork(alice.uid,
-        [bob.uid, carol.uid, erin.uid, frank.uid], []);
-      await setNetwork(bob.uid, [alice.uid], []);
-      await setNetwork(carol.uid, [alice.uid], []);
-      await setNetwork(frank.uid, [alice.uid], []);
-      await at(alice, "Oxford, UK");
-      await at(bob, "Oxford, UK");
-      await at(carol, "Paris, France");
-      await at(dave, "Oxford, UK");
-      await at(erin, "Oxford, UK");
-      deepStrictEqual(await call("friendsNearby", alice), [bob.uid]);
-    });
-
-    it("returns nobody without a location or friends", async () => {
-      const alice = await ensured();
-      const bob = await ensured();
-      await setNetwork(alice.uid, [bob.uid], []);
-      await setNetwork(bob.uid, [alice.uid], []);
-      await at(bob, "Oxford, UK");
-      deepStrictEqual(await call("friendsNearby", alice), []);
-      await setNetwork(alice.uid, [], []);
-      await at(alice, "Oxford, UK");
-      deepStrictEqual(await call("friendsNearby", alice), []);
-    });
-
-    it("handles more than 30 friends", async () => {
-      const alice = await ensured();
-      const friends = Array.from({ length: 35 }, (_, i) =>
-        `friend${String(i).padStart(2, "0")}`);
-      await setNetwork(alice.uid, friends, []);
-      await at(alice, "Oxford, UK");
-      await Promise.all(friends.map(async (friend) => {
-        await setNetwork(friend, [alice.uid], []);
-        await locationRef(friend).set({ location: "Oxford, UK", time });
-      }));
-      deepStrictEqual(await call("friendsNearby", alice), friends);
     });
   });
 

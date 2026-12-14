@@ -20,6 +20,55 @@ service cloud.firestore {
         || (data[field] is string && data[field].size() <= maxLength);
     }
 
+    function isRoundedCoordinate(value, limit) {
+      return value is number
+        && value >= -limit
+        && value <= limit
+        && math.round(value * 100) / 100.0 == value;
+    }
+
+    function isValidPoint(data) {
+      return isRoundedCoordinate(data.lat, 90)
+        && isRoundedCoordinate(data.lng, 180);
+    }
+
+    function isValidMutedPlace(place) {
+      return place is map
+        && place.keys().hasAll(['lat', 'lng', 'radius'])
+        && place.keys().hasOnly(['lat', 'lng', 'radius', 'label'])
+        && isValidPoint(place)
+        && place.radius is number
+        && place.radius > 0
+        && place.radius <= 50
+        && isStringOrAbsent(place, 'label', 100);
+    }
+
+    function areValidMutedPlaces(places) {
+      return places is list
+        && places.size() <= 5
+        && (places.size() < 1 || isValidMutedPlace(places[0]))
+        && (places.size() < 2 || isValidMutedPlace(places[1]))
+        && (places.size() < 3 || isValidMutedPlace(places[2]))
+        && (places.size() < 4 || isValidMutedPlace(places[3]))
+        && (places.size() < 5 || isValidMutedPlace(places[4]));
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasOnly(['paused', 'mutedPlaces'])
+        && (!('paused' in data) || data.paused is bool)
+        && (!('mutedPlaces' in data) || areValidMutedPlaces(data.mutedPlaces));
+    }
+
+    function isValidPosition(data) {
+      return data.keys().hasAll(['lat', 'lng', 'label', 'time'])
+        && data.keys().hasOnly(['lat', 'lng', 'label', 'time'])
+        && isValidPoint(data)
+        && data.label is string
+        && data.label.size() > 0
+        && data.label.size() <= 200
+        && data.time == request.time;
+    }
+
     function isValidProfile(data) {
       return isStringOrAbsent(data, 'name', 100)
         && isStringOrAbsent(data, 'status', 500)
@@ -39,12 +88,21 @@ service cloud.firestore {
 
     match /locations/{uid} {
       allow read: if isOwner(uid) || isFriendOf(uid);
+    }
+
+    match /positions/{uid} {
       allow create, update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['location', 'time'])
-        && request.resource.data.location is string
-        && request.resource.data.location.size() > 0
-        && request.resource.data.location.size() <= 200
-        && request.resource.data.time == request.time;
+        && isValidPosition(request.resource.data);
+    }
+
+    match /settings/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && isValidSettings(request.resource.data);
+    }
+
+    match /nearby/{uid} {
+      allow read: if isOwner(uid);
     }
 
     match /network/{uid} {

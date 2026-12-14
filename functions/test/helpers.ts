@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { REGION } from "../src/config";
 
 export const PROJECT_ID = "demo-boing";
+export const RULES_PROJECT_ID = "demo-boing-rules";
 const FUNCTIONS_URL = `http://127.0.0.1:5001/${PROJECT_ID}/${REGION}`;
 const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const FIRESTORE_HOST = process.env.FIRESTORE_EMULATOR_HOST;
@@ -83,8 +84,31 @@ export async function rejectsWith(
 }
 
 export async function clearFirestore(): Promise<void> {
-  await fetch(
-    `http://${FIRESTORE_HOST}/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
-    { method: "DELETE" },
-  );
+  await eventually(async () => {
+    const response = await fetch(
+      `http://${FIRESTORE_HOST}/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
+      { method: "DELETE" },
+    );
+    if (!response.ok) {
+      throw new Error(`Clearing Firestore failed: ${await response.text()}`);
+    }
+  });
+}
+
+export async function eventually(
+  check: () => Promise<void>,
+  timeoutMs = 15000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      await check();
+      return;
+    } catch (error) {
+      if (Date.now() > deadline) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
 }

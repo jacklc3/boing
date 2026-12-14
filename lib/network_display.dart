@@ -50,6 +50,7 @@ class NetworkDisplay extends StatelessWidget {
 
 class ProfileList extends StatelessWidget {
   final List<String> ids;
+  final Map<String, String> subtitles;
   final Widget noDataWidget;
   final Widget Function(String uid)? tickBuilder;
   final Widget Function(String uid)? crossBuilder;
@@ -58,6 +59,7 @@ class ProfileList extends StatelessWidget {
   const ProfileList({
     super.key,
     required this.ids,
+    this.subtitles = const {},
     required this.noDataWidget,
     this.tickBuilder,
     this.crossBuilder,
@@ -103,7 +105,8 @@ class ProfileList extends StatelessWidget {
                 child: Row(children: <Widget>[
                   Expanded(child: FriendCard(
                     name: docs[index].data()["name"],
-                    home: docs[index].data()["status"],
+                    home: subtitles[docs[index].id]
+                      ?? docs[index].data()["status"],
                     photo: docs[index].data()["photo"],
                   )),
                   if (tickBuilder != null)

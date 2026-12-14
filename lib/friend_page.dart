@@ -82,10 +82,12 @@ class FriendPage extends StatelessWidget {
                     .snapshots(),
                   builder: (context, locationSnapshot) {
                     Timestamp? time = locationSnapshot.data?.data()?["time"];
+                    if (time == null) {
+                      return const SizedBox.shrink();
+                    }
                     return Text(
                       "Last online: ${
-                        time == null ? "--"
-                          : DateFormat('MM/dd/yyyy, hh:mm a').format(time.toDate())
+                        DateFormat('MM/dd/yyyy, hh:mm a').format(time.toDate())
                       }",
                       style: Theme.of(context).textTheme.bodyMedium);
                   }

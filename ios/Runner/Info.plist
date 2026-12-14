@@ -46,7 +46,13 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
   <key>NSLocationWhenInUseUsageDescription</key>
-  <string>We need your location for boinging into others.</string>
+  <string>Boing uses your approximate location to show which friends are nearby.</string>
+  <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+  <string>Boing checks your approximate location in the background so it can tell you when a friend is nearby, even when the app is closed.</string>
+  <key>UIBackgroundModes</key>
+  <array>
+    <string>location</string>
+  </array>
   <key>NSCameraUsageDescription</key>
   <string>Boing uses your camera to scan friends' QR codes.</string>
   <key>NSPhotoLibraryUsageDescription</key>
