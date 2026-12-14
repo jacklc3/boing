@@ -2,7 +2,7 @@ import UIKit
 import Flutter
 import CoreLocation
 
-@UIApplicationMain
+@main
 @objc class AppDelegate: FlutterAppDelegate, CLLocationManagerDelegate {
   private static let monitoringKey = "significantLocationMonitoring"
   private let locationManager = CLLocationManager()
