@@ -3,16 +3,16 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 
-const String friendLinkHost = "boing-fb.web.app";
+const String siteHost = "boing-fb.web.app";
 
 final ValueNotifier<String?> pendingFriendCode = ValueNotifier(null);
 
 Uri friendLink(String code) =>
-  Uri(scheme: "https", host: friendLinkHost, pathSegments: ["add", code]);
+  Uri(scheme: "https", host: siteHost, pathSegments: ["add", code]);
 
 String? codeFromLink(Uri uri) {
   final segments = uri.pathSegments;
-  if (uri.scheme != "https" || uri.host != friendLinkHost ||
+  if (uri.scheme != "https" || uri.host != siteHost ||
       segments.length != 2 || segments.first != "add" ||
       segments.last.isEmpty) {
     return null;

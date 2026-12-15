@@ -19,6 +19,17 @@
   svg { width: 96px; height: 96px; border-radius: 22px; }
   h1 { margin: 20px 0 8px; font-size: 28px; line-height: 1.2; }
   p { margin: 0; color: #615A75; }
+  a.store {
+    display: inline-block;
+    margin-top: 28px;
+    padding: 14px 28px;
+    border-radius: 999px;
+    background: #5B2BBF;
+    color: #FFF;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  a.store[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -35,6 +46,12 @@
   </svg>
   <h1>Add me on Boing</h1>
   <p>Open this link on your phone with Boing installed to send a friend request.</p>
+  <a class="store" href="https://play.google.com/store/apps/details?id=app.boing" hidden>Get Boing on Google Play</a>
 </main>
+<script>
+  if (/Android/i.test(navigator.userAgent)) {
+    document.querySelector(".store").hidden = false;
+  }
+</script>
 </body>
 </html>

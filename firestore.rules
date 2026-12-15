@@ -15,6 +15,10 @@ service cloud.firestore {
         || (data[field] is string && data[field].size() <= maxLength);
     }
 
+    function isLinked(uid) {
+      let network = get(/databases/$(database)/documents/network/$(request.auth.uid)).data;
+      return uid in network.friends || uid in network.requests;
+    }
     function isRoundedCoordinate(value, limit) {
       return value is number
         && value >= -limit
@@ -73,7 +77,7 @@ service cloud.firestore {
     }
 
     match /data/{uid} {
-      allow read: if signedIn();
+      allow read: if isOwner(uid) || (signedIn() && isLinked(uid));
       allow create, update: if isOwner(uid)
         && request.resource.data.keys()
           .hasOnly(['name', 'status', 'from', 'based'])

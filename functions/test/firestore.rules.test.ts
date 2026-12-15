@@ -47,6 +47,7 @@ describe("Firestore rules", () => {
       const time = Timestamp.now();
       await setDoc(doc(db, "data/alice"), { name: "Alice", status: "Hi" });
       await setDoc(doc(db, "data/bob"), { name: "Bob" });
+      await setDoc(doc(db, "data/carol"), { name: "Carol" });
       await setDoc(doc(db, "private/alice"), { qrid: "alice-qr" });
       await setDoc(doc(db, "private/bob"), { qrid: "bob-qr" });
       await setDoc(doc(db, "network/alice"), {
@@ -74,9 +75,22 @@ describe("Firestore rules", () => {
   });
 
   describe("data", () => {
-    it("is readable by any signed-in user", async () => {
-      await assertSucceeds(getDoc(doc(as("carol"), "data/alice")));
-      await assertSucceeds(getDocs(query(
+    it("is readable by the owner, friends and requesters' recipients",
+      async () => {
+        await assertSucceeds(getDoc(doc(as("alice"), "data/alice")));
+        await assertSucceeds(getDoc(doc(as("bob"), "data/alice")));
+        await assertSucceeds(getDoc(doc(as("alice"), "data/carol")));
+        await assertSucceeds(getDocs(query(
+          collection(as("alice"), "data"),
+          where(documentId(), "in", ["bob", "carol"]),
+        )));
+      });
+
+    it("is not readable by anyone else", async () => {
+      await assertFails(getDoc(doc(as("carol"), "data/alice")));
+      await assertFails(getDoc(doc(as("carol"), "data/bob")));
+      await assertFails(getDoc(doc(as("dave"), "data/alice")));
+      await assertFails(getDocs(query(
         collection(as("carol"), "data"),
         where(documentId(), "in", ["alice", "bob"]),
       )));

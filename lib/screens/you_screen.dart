@@ -3,10 +3,12 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/geo.dart';
 import '../data/muted_places.dart';
 import '../data/profiles.dart';
+import '../services/friend_links.dart';
 import '../services/functions.dart';
 import '../services/navigation.dart';
 import '../services/position_reporter.dart';
@@ -111,6 +113,10 @@ class YouScreenState extends State<YouScreen> {
                         MaterialPageRoute(builder: (BuildContext context) =>
                           const ChangePasswordScreen())),
                     ),
+                  ActionRow(
+                    title: "Privacy policy",
+                    onTap: () => launchUrl(Uri.https(siteHost, "/privacy")),
+                  ),
                   ActionRow(title: "Log out", onTap: widget.onSignOut),
                 ]),
               ),
