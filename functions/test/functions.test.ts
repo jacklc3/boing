@@ -1,10 +1,8 @@
 import { deepStrictEqual, match, notStrictEqual, strictEqual } from "node:assert/strict";
-import { Timestamp } from "firebase-admin/firestore";
 
 import {
   auth,
   dataRef,
-  locationRef,
   networkRef,
   privateRef,
   profilePicture,
@@ -78,7 +76,6 @@ describe("Cloud Functions", () => {
       deepStrictEqual(await network(user.uid), { friends: [], requests: [] });
       match(await qrid(user.uid), UUID);
       deepStrictEqual((await dataRef(user.uid).get()).data(), { name: "Alice" });
-      strictEqual((await locationRef(user.uid).get()).exists, false);
     });
 
     it("creates an empty profile without a display name", async () => {
@@ -305,7 +302,6 @@ describe("Cloud Functions", () => {
       await setNetwork(alice.uid, [bob.uid], [carol.uid]);
       await setNetwork(bob.uid, [alice.uid, carol.uid], []);
       await setNetwork(carol.uid, [], [alice.uid, bob.uid]);
-      await locationRef(alice.uid).set({ location: "Oxford, UK", time: Timestamp.now() });
       await profilePicture(alice.uid).save(Buffer.from([0xff, 0xd8]), {
         contentType: "image/jpeg",
       });
@@ -316,7 +312,7 @@ describe("Cloud Functions", () => {
         { friends: [carol.uid], requests: [] });
       deepStrictEqual(await network(carol.uid),
         { friends: [], requests: [bob.uid] });
-      for (const ref of [dataRef, privateRef, locationRef, networkRef]) {
+      for (const ref of [dataRef, privateRef, networkRef]) {
         strictEqual((await ref(alice.uid).get()).exists, false);
       }
       deepStrictEqual(await profilePicture(alice.uid).exists(), [false]);

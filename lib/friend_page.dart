@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'package:intl/intl.dart';
 import 'constants.dart';
 import 'functions.dart';
 
@@ -75,23 +74,6 @@ class FriendPage extends StatelessWidget {
                 Text(
                   data["name"] ?? "",
                   style: Theme.of(context).textTheme.headlineMedium),
-                StreamBuilder(
-                  stream: FirebaseFirestore.instance
-                    .collection("locations")
-                    .doc(uid)
-                    .snapshots(),
-                  builder: (context, locationSnapshot) {
-                    Timestamp? time = locationSnapshot.data?.data()?["time"];
-                    if (time == null) {
-                      return const SizedBox.shrink();
-                    }
-                    return Text(
-                      "Last online: ${
-                        DateFormat('MM/dd/yyyy, hh:mm a').format(time.toDate())
-                      }",
-                      style: Theme.of(context).textTheme.bodyMedium);
-                  }
-                ),
                 const SizedBox(height: 10),
                 Align(
                   alignment: Alignment.center,

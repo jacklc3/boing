@@ -231,11 +231,13 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final nearby = parseNearby(snapshot.data?.data(), DateTime.now());
+              final nearby = parseNearby(snapshot.data?.data());
+              final now = DateTime.now();
               return ProfileList(
                 ids: [for (final friend in nearby) friend.uid],
                 subtitles: {
-                  for (final friend in nearby) friend.uid: friend.location,
+                  for (final friend in nearby)
+                    friend.uid: togetherSince(friend.since, now),
                 },
                 noDataWidget: const Center(child: Text("No friends nearby yet")),
                 tapCallback: (uid) => Navigator.of(context).push(MaterialPageRoute(

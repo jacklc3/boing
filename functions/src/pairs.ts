@@ -17,7 +17,7 @@ import { logger } from "firebase-functions/v2";
 
 import { Meeting, notifyMeeting } from "./notifications";
 import { readMutedPlaces, readPresence } from "./presence";
-import { nextPairState, Presence } from "./proximity";
+import { nextPairState } from "./proximity";
 import { Sender } from "./sender";
 
 function isFriendOf(network: DocumentSnapshot, uid: string): boolean {
@@ -30,13 +30,10 @@ function setNearby(tx: Transaction, uid: string, friend: string,
   tx.set(nearbyRef(uid), { friends: { [friend]: entry } }, { merge: true });
 }
 
-function showNearby(tx: Transaction, uid: string, friend: string,
-    presence: Presence, since: Timestamp) {
-  setNearby(tx, uid, friend, {
-    location: presence.label,
-    since,
-    time: Timestamp.fromMillis(presence.time),
-  });
+function showNearby(tx: Transaction, a: string, b: string,
+    since: Timestamp) {
+  setNearby(tx, a, b, { since });
+  setNearby(tx, b, a, { since });
 }
 
 function hideNearby(tx: Transaction, a: string, b: string) {
@@ -74,19 +71,18 @@ export async function evaluatePair(
     if (next.together && (!wasTogether || wasVisible !== next.visible)) {
       tx.set(pair.ref, { users: [a, b].sort(), since, visible: next.visible });
     }
-    if (next.visible && presenceA && presenceB) {
-      showNearby(tx, a, b, presenceB, since);
-      showNearby(tx, b, a, presenceA, since);
-      if (!wasTogether) {
-        return {
-          a: { uid: a, presence: presenceA,
-            mutedPlaces: readMutedPlaces(settingsA) },
-          b: { uid: b, presence: presenceB,
-            mutedPlaces: readMutedPlaces(settingsB) },
-        };
-      }
-    } else if (wasVisible) {
+    if (next.visible && !wasVisible) {
+      showNearby(tx, a, b, since);
+    } else if (!next.visible && wasVisible) {
       hideNearby(tx, a, b);
+    }
+    if (next.together && !wasTogether && presenceA && presenceB) {
+      return {
+        a: { uid: a, presence: presenceA,
+          mutedPlaces: readMutedPlaces(settingsA) },
+        b: { uid: b, presence: presenceB,
+          mutedPlaces: readMutedPlaces(settingsB) },
+      };
     }
     return undefined;
   });

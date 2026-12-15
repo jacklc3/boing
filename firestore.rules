@@ -10,11 +10,6 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
-    function isFriendOf(uid) {
-      let network = /databases/$(database)/documents/network/$(uid);
-      return signedIn() && request.auth.uid in get(network).data.friends;
-    }
-
     function isStringOrAbsent(data, field, maxLength) {
       return !(field in data)
         || (data[field] is string && data[field].size() <= maxLength);
@@ -84,10 +79,6 @@ service cloud.firestore {
 
     match /private/{uid} {
       allow read: if isOwner(uid);
-    }
-
-    match /locations/{uid} {
-      allow read: if isOwner(uid) || isFriendOf(uid);
     }
 
     match /positions/{uid} {

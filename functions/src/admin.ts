@@ -13,7 +13,6 @@ export const messaging = getMessaging(app);
 
 export const dataRef = (uid: string) => db.collection("data").doc(uid);
 export const privateRef = (uid: string) => db.collection("private").doc(uid);
-export const locationRef = (uid: string) => db.collection("locations").doc(uid);
 export const networkRef = (uid: string) => db.collection("network").doc(uid);
 export const positionRef = (uid: string) =>
   db.collection("positions").doc(uid);

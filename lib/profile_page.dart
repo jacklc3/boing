@@ -7,8 +7,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:io';
 
-import 'package:intl/intl.dart';
-
 import 'change_password_page.dart';
 import 'functions.dart';
 import 'push_notifications.dart';
@@ -161,32 +159,7 @@ class ProfilePageState extends State<ProfilePage> {
                     )
                   ],
                 ),
-                StreamBuilder(
-                  stream: FirebaseFirestore.instance
-                    .collection("locations")
-                    .doc(currentUser.uid)
-                    .snapshots(),
-                  builder: (context, locationSnapshot) {
-                    var location = locationSnapshot.data?.data();
-                    Timestamp? time = location?["time"];
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          "Last online: ${
-                            time == null ? "--"
-                              : DateFormat('MM/dd/yyyy, hh:mm a').format(time.toDate())
-                          }",
-                          style: Theme.of(context).textTheme.bodyMedium),
-                        const SizedBox(height: 20),
-                        UserInfoField(
-                          label: "Location:",
-                          info: location?["location"] ?? ""
-                        ),
-                      ],
-                    );
-                  }
-                ),
+                const SizedBox(height: 20),
                 UserInfoField(
                   label: "Email:",
                   info: currentUser.email ?? ""

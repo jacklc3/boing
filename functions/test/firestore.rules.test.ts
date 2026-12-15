@@ -1,4 +1,3 @@
-import { strictEqual } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   assertFails,
@@ -56,9 +55,6 @@ describe("Firestore rules", () => {
       });
       await setDoc(doc(db, "network/bob"), { friends: ["alice"], requests: [] });
       await setDoc(doc(db, "network/carol"), { friends: [], requests: [] });
-      await setDoc(doc(db, "locations/alice"), { location: "Oxford, UK", time });
-      await setDoc(doc(db, "locations/bob"), { location: "Oxford, UK", time });
-      await setDoc(doc(db, "locations/carol"), { location: "Oxford, UK", time });
       await setDoc(doc(db, "positions/alice"), {
         lat: 51.75,
         lng: -1.26,
@@ -67,7 +63,7 @@ describe("Firestore rules", () => {
       });
       await setDoc(doc(db, "settings/alice"), { paused: false });
       await setDoc(doc(db, "nearby/alice"), {
-        friends: { bob: { location: "Oxford, UK", since: time, time } },
+        friends: { bob: { since: time } },
       });
       await setDoc(doc(db, "pairs/alice_bob"), {
         users: ["alice", "bob"],
@@ -188,55 +184,6 @@ describe("Firestore rules", () => {
         requests: [],
       }));
       await assertFails(deleteDoc(doc(as("alice"), "network/alice")));
-    });
-  });
-
-  describe("locations", () => {
-    it("is readable by the owner and friends", async () => {
-      await assertSucceeds(getDoc(doc(as("alice"), "locations/alice")));
-      await assertSucceeds(getDoc(doc(as("bob"), "locations/alice")));
-    });
-
-    it("lets friends read a missing location", async () => {
-      await env.withSecurityRulesDisabled(async (context) => {
-        await deleteDoc(doc(context.firestore(), "locations/bob"));
-      });
-      const location = await assertSucceeds(
-        getDoc(doc(as("alice"), "locations/bob")));
-      strictEqual(location.exists(), false);
-    });
-
-    it("is not readable by non-friends", async () => {
-      await assertFails(getDoc(doc(as("carol"), "locations/alice")));
-      await assertFails(getDoc(doc(as("dave"), "locations/dave-missing")));
-      await assertFails(getDoc(doc(anonymous(), "locations/alice")));
-    });
-
-    it("cannot be listed beyond what the caller may read", async () => {
-      await assertFails(getDocs(collection(as("alice"), "locations")));
-      await assertFails(getDocs(query(
-        collection(as("alice"), "locations"),
-        where("location", "==", "Oxford, UK"),
-      )));
-      await assertFails(getDocs(query(
-        collection(as("alice"), "locations"),
-        where(documentId(), "in", ["bob", "carol"]),
-      )));
-    });
-
-    it("cannot be written by clients", async () => {
-      await assertFails(setDoc(doc(as("alice"), "locations/alice"), {
-        location: "Paris, France",
-        time: serverTimestamp(),
-      }));
-      await assertFails(setDoc(doc(as("dave"), "locations/dave"), {
-        location: "Paris, France",
-        time: serverTimestamp(),
-      }));
-    });
-
-    it("cannot be deleted by clients", async () => {
-      await assertFails(deleteDoc(doc(as("alice"), "locations/alice")));
     });
   });
 

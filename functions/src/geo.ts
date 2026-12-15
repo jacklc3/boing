@@ -4,7 +4,7 @@ export interface Point {
 }
 
 const EARTH_RADIUS_KM = 6371.0088;
-export const COORDINATE_DECIMALS = 2;
+const COORDINATE_DECIMALS = 2;
 
 const radians = (degrees: number) => degrees * Math.PI / 180;
 

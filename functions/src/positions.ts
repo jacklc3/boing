@@ -2,7 +2,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
-import { db, locationRef, positionRef, settingsRef } from "./admin";
+import { db, positionRef, settingsRef } from "./admin";
 import { removeStaleDevices } from "./devices";
 import { updatePairsOf } from "./pairs";
 import { isPaused } from "./presence";
@@ -15,28 +15,15 @@ export const onPositionWritten = onDocumentWritten(
   "positions/{uid}",
   async (event) => {
     const { uid } = event.params;
-    const deletedPosition = await db.runTransaction(async (tx) => {
-      const [position, settings] = await tx.getAll(
-        positionRef(uid),
-        settingsRef(uid),
-      );
-      if (isPaused(settings)) {
-        tx.delete(locationRef(uid));
-        if (position.exists) {
-          tx.delete(position.ref);
-          return true;
-        }
-      } else if (position.exists) {
-        tx.set(locationRef(uid), {
-          location: position.get("label"),
-          time: position.get("time"),
-        });
-      }
-      return false;
-    });
-    if (!deletedPosition) {
-      await updatePairsOf(uid, defaultSender());
+    const [position, settings] = await db.getAll(
+      positionRef(uid),
+      settingsRef(uid),
+    );
+    if (position.exists && isPaused(settings)) {
+      await position.ref.delete();
+      return;
     }
+    await updatePairsOf(uid, defaultSender());
   });
 
 export const onSettingsWritten = onDocumentWritten(
@@ -44,10 +31,7 @@ export const onSettingsWritten = onDocumentWritten(
   async (event) => {
     const { uid } = event.params;
     if (isPaused(await settingsRef(uid).get())) {
-      await db.batch()
-        .delete(positionRef(uid))
-        .delete(locationRef(uid))
-        .commit();
+      await positionRef(uid).delete();
     }
   });
 

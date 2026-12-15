@@ -163,7 +163,7 @@ describe("Notifications", () => {
   });
 
   describe("notifyMeeting", () => {
-    it("tells both users who is nearby and where", async () => {
+    it("tells each user who is nearby, in their own place", async () => {
       const sender = new FakeSender();
       await call("registerDevice", alice, { fid: fidOf(alice, "tablet") });
       await notifyMeeting({
@@ -174,13 +174,13 @@ describe("Notifications", () => {
         [
           {
             fids: [fidOf(bob)],
-            body: "Alice is in Oxford, UK too",
+            body: "Alice is in Abingdon, UK too",
             tag: `together-${alice.uid}`,
             data: { type: "together", uid: alice.uid },
           },
           {
             fids: [fidOf(alice), fidOf(alice, "tablet")].sort(),
-            body: "Bob is in Abingdon, UK too",
+            body: "Bob is in Oxford, UK too",
             tag: `together-${bob.uid}`,
             data: { type: "together", uid: bob.uid },
           },
@@ -256,9 +256,9 @@ describe("Notifications", () => {
       });
     }
 
-    async function nearbyTime(of: TestUser, friend: TestUser) {
-      return (await nearbyRef(of.uid).get()).get("friends")?.[friend.uid]
-        ?.time as Timestamp | undefined;
+    async function lists(of: TestUser, friend: TestUser) {
+      return friend.uid in
+        ((await nearbyRef(of.uid).get()).get("friends") ?? {});
     }
 
     beforeEach(async () => {
@@ -272,26 +272,21 @@ describe("Notifications", () => {
       await eventually(async () => {
         deepStrictEqual(await emulatorSent(alice), [{
           fids: [fidOf(alice)],
-          body: "Bob is in Abingdon, UK too",
+          body: "Bob is in Oxford, UK too",
           tag: `together-${bob.uid}`,
           data: { type: "together", uid: bob.uid },
         }]);
         deepStrictEqual((await emulatorSent(bob)).map((sent) => sent.body),
-          ["Alice is in Oxford, UK too"]);
+          ["Alice is in Abingdon, UK too"]);
       });
 
       await at(bob, 51.5);
-      const moved = (await positionRef(bob.uid).get()).get("time");
+      await at(bob, 51.3);
       await eventually(async () => {
-        strictEqual((await nearbyTime(alice, bob))?.isEqual(moved), true);
+        strictEqual(await lists(alice, bob), false);
       });
       strictEqual((await emulatorSent(alice)).length, 1);
       strictEqual((await emulatorSent(bob)).length, 1);
-
-      await at(bob, 51.3);
-      await eventually(async () => {
-        strictEqual(await nearbyTime(alice, bob), undefined);
-      });
       await at(bob, 51.7);
       await eventually(async () => {
         strictEqual((await emulatorSent(alice)).length, 2);
@@ -318,11 +313,11 @@ describe("Notifications", () => {
       const carol = await user("Carol");
       await networkRef(alice.uid).set({ friends: [bob.uid],
         requests: [carol.uid] });
-      await at(carol, 51.75);
+      await at(carol, 51.75, "Headington, UK");
       await at(alice, 51.76);
       await call("acceptFriendRequest", alice, { uid: carol.uid });
       deepStrictEqual((await emulatorSent(carol)).map((sent) => sent.body),
-        ["Alice is in Oxford, UK too"]);
+        ["Alice is in Headington, UK too"]);
       deepStrictEqual((await emulatorSent(alice)).map((sent) => sent.data),
         [{ type: "together", uid: carol.uid }]);
     });

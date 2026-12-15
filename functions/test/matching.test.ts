@@ -2,7 +2,6 @@ import { deepStrictEqual, ok, strictEqual } from "node:assert/strict";
 import { Timestamp } from "firebase-admin/firestore";
 
 import {
-  locationRef,
   nearbyRef,
   networkRef,
   pairRef,
@@ -55,9 +54,7 @@ async function move(u: TestUser, km: number, label = "Oxford, UK",
 }
 
 async function nearby(u: TestUser): Promise<Record<string, {
-  location: string;
   since: Timestamp;
-  time: Timestamp;
 }>> {
   return (await nearbyRef(u.uid).get()).get("friends") ?? {};
 }
@@ -100,18 +97,14 @@ describe("Matching", () => {
 
   describe("transitions", () => {
     it("becomes together within 25 km and lists each other", async () => {
-      await move(alice, 0, "Oxford, UK");
+      await move(alice, 0);
       await assertApart(alice, bob);
-      await move(bob, 22, "Abingdon, UK");
+      await move(bob, 22);
       await assertTogether(alice, bob);
       const aliceSees = (await nearby(alice))[bob.uid];
       const bobSees = (await nearby(bob))[alice.uid];
-      strictEqual(aliceSees.location, "Abingdon, UK");
-      strictEqual(bobSees.location, "Oxford, UK");
       ok(aliceSees.since.isEqual(bobSees.since));
       ok(aliceSees.since.isEqual((await pair(alice, bob))?.since));
-      ok(aliceSees.time.isEqual((await positionRef(bob.uid).get())
-        .get("time")));
     });
 
     it("stays apart between 25 and 35 km", async () => {
@@ -126,21 +119,13 @@ describe("Matching", () => {
       await move(alice, 0);
       await move(bob, 10);
       const since = (await pair(alice, bob))?.since;
-      await move(bob, 33, "Thame, UK");
+      await move(bob, 33);
       await assertTogether(alice, bob);
       ok(since.isEqual((await pair(alice, bob))?.since));
-      strictEqual((await nearby(alice))[bob.uid].location, "Thame, UK");
       await move(bob, 37);
       await assertApart(alice, bob);
       await move(bob, 30);
       await assertApart(alice, bob);
-    });
-
-    it("updates the label while together", async () => {
-      await move(alice, 0, "Oxford, UK");
-      await move(bob, 5, "Kidlington, UK");
-      await move(alice, 2, "Summertown, UK");
-      strictEqual((await nearby(bob))[alice.uid].location, "Summertown, UK");
     });
 
     it("does not pair a stale position", async () => {
@@ -199,59 +184,36 @@ describe("Matching", () => {
   });
 
   describe("position trigger", () => {
-    it("matches friends and mirrors the label to locations", async () => {
-      await writePosition(alice, 0, "Oxford, UK");
-      await writePosition(bob, 20, "Abingdon, UK");
-      await eventually(async () => {
-        await assertTogether(alice, bob);
-        const location = (await locationRef(bob.uid).get()).data();
-        strictEqual(location?.location, "Abingdon, UK");
-        ok(location?.time.isEqual((await positionRef(bob.uid).get())
-          .get("time")));
-      });
-      await writePosition(bob, 60, "Wallingford, UK");
+    it("matches friends as their positions change", async () => {
+      await writePosition(alice, 0);
+      await writePosition(bob, 20);
+      await eventually(() => assertTogether(alice, bob));
+      await writePosition(bob, 60);
       await eventually(() => assertApart(alice, bob));
     });
 
-    it("deletes a position written while paused, leaving no location",
-      async () => {
-        await writePosition(alice, 0, "Oxford, UK");
-        await eventually(async () => {
-          strictEqual((await locationRef(alice.uid).get()).exists, true);
-        });
-        await settingsRef(alice.uid).set({ paused: true });
-        await eventually(async () => {
-          strictEqual((await locationRef(alice.uid).get()).exists, false);
-        });
-        await writePosition(alice, 0, "Abingdon, UK");
-        await eventually(async () => {
-          strictEqual((await positionRef(alice.uid).get()).exists, false);
-        });
-        strictEqual((await locationRef(alice.uid).get()).exists, false);
+    it("deletes a position written while paused", async () => {
+      await settingsRef(alice.uid).set({ paused: true });
+      await writePosition(alice, 0);
+      await eventually(async () => {
+        strictEqual((await positionRef(alice.uid).get()).exists, false);
       });
+    });
   });
 
   describe("pausing", () => {
-    it("deletes the position and location and hides the user without leaving",
+    it("deletes the position and hides the user without leaving",
       async () => {
-        await move(alice, 0, "Oxford, UK");
+        await move(alice, 0);
         await move(bob, 1);
-        await eventually(async () => {
-          strictEqual((await locationRef(alice.uid).get()).exists, true);
-        });
         await settingsRef(alice.uid).set({ paused: true });
         await eventually(async () => {
           strictEqual((await positionRef(alice.uid).get()).exists, false);
-          strictEqual((await locationRef(alice.uid).get()).exists, false);
           await assertTogether(alice, bob, false);
         });
         await settingsRef(alice.uid).set({ paused: false });
-        await move(alice, 2, "Kidlington, UK");
+        await move(alice, 2);
         await assertTogether(alice, bob);
-        await eventually(async () => {
-          strictEqual((await locationRef(alice.uid).get()).get("location"),
-            "Kidlington, UK");
-        });
       });
 
     it("treats a paused user's position as stale", async () => {
@@ -309,7 +271,7 @@ describe("Matching", () => {
       await move(bob, 1);
       await settingsRef(alice.uid).set({ paused: false, mutedPlaces: [] });
       await call("deleteAccount", alice);
-      for (const ref of [positionRef, settingsRef, nearbyRef, locationRef]) {
+      for (const ref of [positionRef, settingsRef, nearbyRef]) {
         strictEqual((await ref(alice.uid).get()).exists, false);
       }
       strictEqual(await pair(alice, bob), undefined);

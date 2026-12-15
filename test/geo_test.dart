@@ -48,11 +48,4 @@ void main() {
       expect(placeLabel(Placemark(locality: 'Oxford', country: '')), isNull);
     });
   });
-
-  test('isFresh allows up to 24 hours', () {
-    final now = DateTime.utc(2026, 12, 14, 12);
-    expect(isFresh(now.subtract(const Duration(hours: 24)), now), isTrue);
-    expect(isFresh(now.subtract(const Duration(hours: 24, seconds: 1)), now),
-      isFalse);
-  });
 }

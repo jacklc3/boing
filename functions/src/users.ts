@@ -6,7 +6,6 @@ import {
   auth,
   dataRef,
   db,
-  locationRef,
   nearbyRef,
   networkRef,
   positionRef,
@@ -51,7 +50,6 @@ export async function deleteRecordsFor(uid: string): Promise<void> {
   for (const ref of [
     dataRef(uid),
     privateRef(uid),
-    locationRef(uid),
     networkRef(uid),
     positionRef(uid),
     settingsRef(uid),
