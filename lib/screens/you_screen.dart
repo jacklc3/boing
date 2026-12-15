@@ -338,23 +338,23 @@ class QuietPlaces extends StatelessWidget {
 
   Future<void> add(BuildContext context, ReportedPosition current) async {
     final place = await showSheet<Map<String, Object>>(context,
-      (sheetContext) => SilencePlaceSheet(position: current));
+      (sheetContext) => QuietPlaceSheet(position: current));
     if (place != null) {
       await onSave({"mutedPlaces": FieldValue.arrayUnion([place])});
     }
   }
 }
 
-class SilencePlaceSheet extends StatefulWidget {
+class QuietPlaceSheet extends StatefulWidget {
   final ReportedPosition position;
 
-  const SilencePlaceSheet({super.key, required this.position});
+  const QuietPlaceSheet({super.key, required this.position});
 
   @override
-  State<SilencePlaceSheet> createState() => SilencePlaceSheetState();
+  State<QuietPlaceSheet> createState() => QuietPlaceSheetState();
 }
 
-class SilencePlaceSheetState extends State<SilencePlaceSheet> {
+class QuietPlaceSheetState extends State<QuietPlaceSheet> {
   final TextEditingController label = TextEditingController();
   int radius = 10;
 

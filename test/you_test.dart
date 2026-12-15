@@ -80,7 +80,7 @@ void main() {
       return const SizedBox();
     })));
     final place = Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => Scaffold(body: SilencePlaceSheet(position:
+      builder: (_) => Scaffold(body: QuietPlaceSheet(position:
         ReportedPosition(51.75, -1.26, 'Oxford, UK', DateTime.utc(2026)))),
     ));
     await tester.pumpAndSettle();
