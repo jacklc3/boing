@@ -8,6 +8,11 @@ final ButtonStyle dangerFilled = FilledButton.styleFrom(
   foregroundColor: Colors.white,
 );
 
+final ButtonStyle appleFilled = FilledButton.styleFrom(
+  backgroundColor: Colors.black,
+  foregroundColor: Colors.white,
+);
+
 final ButtonStyle circleIcon = IconButton.styleFrom(
   fixedSize: const Size.square(44),
   iconSize: 20,

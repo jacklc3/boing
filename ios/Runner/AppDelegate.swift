@@ -5,10 +5,13 @@ import CoreLocation
 @main
 @objc class AppDelegate: FlutterAppDelegate, CLLocationManagerDelegate {
   private static let monitoringKey = "significantLocationMonitoring"
+  private static let alwaysRequestedKey = "locationAlwaysRequested"
   private let locationManager = CLLocationManager()
   private var channel: FlutterMethodChannel?
   private var pending: CLLocation?
   private var dartReady = false
+  private var permissionResult: FlutterResult?
+  private var prompted = false
 
   override func application(
     _ application: UIApplication,
@@ -23,6 +26,18 @@ import CoreLocation
         self?.handle(call, result: result)
       }
       self.channel = channel
+    }
+    if let registrar = registrar(forPlugin: "BackgroundLocation") {
+      FlutterMethodChannel(
+        name: "boing/background_location",
+        binaryMessenger: registrar.messenger()
+      ).setMethodCallHandler { [weak self] call, result in
+        if call.method == "request" {
+          self?.requestAlways(result)
+        } else {
+          result(FlutterMethodNotImplemented)
+        }
+      }
     }
     locationManager.delegate = self
     if UserDefaults.standard.bool(forKey: AppDelegate.monitoringKey) {
@@ -48,6 +63,54 @@ import CoreLocation
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+
+  private func requestAlways(_ result: @escaping FlutterResult) {
+    let status = locationManager.authorizationStatus
+    if status == .authorizedAlways {
+      result(true)
+      return
+    }
+    let defaults = UserDefaults.standard
+    if status != .authorizedWhenInUse || defaults.bool(forKey: AppDelegate.alwaysRequestedKey) {
+      if let settings = URL(string: UIApplication.openSettingsURLString) {
+        UIApplication.shared.open(settings)
+      }
+      result(false)
+      return
+    }
+    defaults.set(true, forKey: AppDelegate.alwaysRequestedKey)
+    permissionResult?(false)
+    permissionResult = result
+    prompted = false
+    locationManager.requestAlwaysAuthorization()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+      if self?.prompted == false {
+        self?.finishPermissionRequest()
+      }
+    }
+  }
+
+  private func finishPermissionRequest() {
+    guard let result = permissionResult else {
+      return
+    }
+    permissionResult = nil
+    result(locationManager.authorizationStatus == .authorizedAlways)
+  }
+
+  override func applicationWillResignActive(_ application: UIApplication) {
+    prompted = true
+    super.applicationWillResignActive(application)
+  }
+
+  override func applicationDidBecomeActive(_ application: UIApplication) {
+    super.applicationDidBecomeActive(application)
+    finishPermissionRequest()
+  }
+
+  func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+    finishPermissionRequest()
   }
 
   private func startMonitoring() {

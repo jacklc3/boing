@@ -65,9 +65,7 @@ Future<void> initBackgroundLocation() async {
 }
 
 Future<void> requestBackgroundLocation() async {
-  if (!Platform.isAndroid) {
-    await Geolocator.requestPermission();
-  } else if (canLocate(await requestForegroundLocation())) {
+  if (canLocate(await requestForegroundLocation())) {
     await backgroundPermission.invokeMethod("request");
   }
 }

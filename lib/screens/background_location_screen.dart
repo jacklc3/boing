@@ -11,6 +11,10 @@ class BackgroundLocationScreen extends StatelessWidget {
 
   String get choice => Platform.isIOS ? "Always" : "Allow all the time";
 
+  String get frequency => Platform.isIOS
+    ? "whenever you move about 500 metres"
+    : "about once an hour";
+
   Future<void> allow(BuildContext context) async {
     final navigator = Navigator.of(context);
     await requestBackgroundLocation();
@@ -44,7 +48,7 @@ class BackgroundLocationScreen extends StatelessWidget {
               const SizedBox(height: 16),
               Text(
                 "To notify you when a friend is nearby, Boing checks your "
-                "approximate location about once an hour in the background. "
+                "approximate location in the background $frequency. "
                 "Only your approximate location is stored on the server and "
                 "cannot be seen by other users."
                 "\n\n"

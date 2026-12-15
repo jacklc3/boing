@@ -15,9 +15,9 @@
 
   <h2>What Boing collects</h2>
   <ul>
-    <li><strong>Your account:</strong> your email address and name. If you sign in with Google, these come from your Google account. Passwords are handled by Firebase Authentication.</li>
+    <li><strong>Your account:</strong> your email address and name. If you sign in with Google or Apple, these come from that account. If you use Hide My Email with Apple, Boing only gets a relay address from Apple. Passwords are handled by Firebase Authentication.</li>
     <li><strong>Your profile:</strong> your status, hometown and city if you choose to add them.</li>
-    <li><strong>Your approximate location:</strong> while sharing is on, the app sends your location rounded to about 1 km, the area name (such as a suburb), and the time. If you allow background location, this happens about once an hour while Boing is closed. Your precise location never leaves your phone. The area name is looked up by your phone's own location service (Google on Android, Apple on iOS) using the rounded location.</li>
+    <li><strong>Your approximate location:</strong> while sharing is on, the app sends your location rounded to about 1 km, the area name (such as a suburb), and the time. If you allow background location, this also happens while Boing is closed: about once an hour on Android, and whenever you move about 500 metres on iPhone. Your precise location never leaves your phone. The area name is looked up by your phone's own location service (Google on Android, Apple on iOS) using the rounded location.</li>
     <li><strong>Your friends:</strong> your friends, friend requests and your friend code.</li>
     <li><strong>Your settings:</strong> whether sharing is paused, and any quiet places you add, stored as a rounded location, a name and a radius.</li>
     <li><strong>Your device:</strong> a notification token, so Boing can send you notifications.</li>
@@ -38,7 +38,7 @@
   <p>Boing runs on Google Firebase, and your data is stored in the European Union. Your location is deleted 24 hours after your last update, and straight away when you pause sharing. Notification tokens for devices that stop using Boing are removed automatically. Everything else is kept until you delete your account.</p>
 
   <h2>Deleting your account</h2>
-  <p>You can delete your account in the app at any time in the You tab. This immediately deletes your account and everything listed above, and removes you from your friends' lists. You can also <a href="/delete-account">ask for your account to be deleted by email</a>.</p>
+  <p>You can delete your account in the app at any time in the You tab. This immediately deletes your account and everything listed above, and removes you from your friends' lists. If you signed in with Apple, it also revokes Boing's access to your Apple account. You can also <a href="/delete-account">ask for your account to be deleted by email</a>.</p>
 
   <h2>Children</h2>
   <p>Boing isn't meant for children under 13, and doesn't knowingly collect their data.</p>

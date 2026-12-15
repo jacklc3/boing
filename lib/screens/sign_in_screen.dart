@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../services/apple_auth.dart';
 import '../theme/colors.dart';
 import '../theme/theme.dart';
+import '../widgets/apple_mark.dart';
 import '../widgets/buttons.dart';
 import '../widgets/fields.dart';
 import '../widgets/google_mark.dart';
@@ -65,6 +67,13 @@ class SignInScreenState extends State<SignInScreen> {
         ],
       ),
       children: [
+        if (offersApple)
+          FilledButton.icon(
+            style: appleFilled,
+            onPressed: busy ? null : useAppleAuthentication,
+            icon: const AppleMark(),
+            label: const Text("Continue with Apple"),
+          ),
         OutlinedButton.icon(
           onPressed: busy ? null : useGoogleAuthentication,
           icon: const GoogleMark(),
@@ -130,6 +139,20 @@ class SignInScreenState extends State<SignInScreen> {
       finish();
     } on FirebaseAuthException catch (e) {
       finish(error: authError(e, "Couldn't sign in. Try again"));
+    }
+  }
+
+  Future<void> useAppleAuthentication() async {
+    setState(() {
+      busy = true;
+      validationMessage = null;
+    });
+    try {
+      await FirebaseAuth.instance.signInWithProvider(appleProvider);
+      finish();
+    } on FirebaseAuthException catch (e) {
+      finish(error: e.code == "canceled"
+        ? null : authError(e, "Couldn't sign in with Apple. Try again"));
     }
   }
 

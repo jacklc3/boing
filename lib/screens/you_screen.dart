@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/geo.dart';
 import '../data/muted_places.dart';
 import '../data/profiles.dart';
+import '../services/apple_auth.dart';
 import '../services/friend_links.dart';
 import '../services/functions.dart';
 import '../services/navigation.dart';
@@ -22,6 +23,7 @@ import '../widgets/cards.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/fields.dart';
 import '../widgets/sheets.dart';
+import 'authentication_layout.dart';
 import 'background_location_screen.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_sheet.dart';
@@ -125,7 +127,7 @@ class YouScreenState extends State<YouScreen> {
                 style: TextButton.styleFrom(
                   foregroundColor: BoingColors.danger,
                   textStyle: body(15, FontWeight.w600)),
-                onPressed: () => deleteAccount(context, user.email ?? ""),
+                onPressed: () => deleteAccount(context, user),
                 child: const Text("Delete account"),
               )),
             ],
@@ -401,15 +403,30 @@ class SilencePlaceSheetState extends State<SilencePlaceSheet> {
   }
 }
 
-Future<void> deleteAccount(BuildContext context, String email) async {
+Future<void> deleteAccount(BuildContext context, User user) async {
   final navigator = Navigator.of(context);
-  final confirmed = await showSheet<bool>(context,
-    (sheetContext) => DeleteAccountSheet(email: email));
+  final apple = usesApple(user);
+  final confirmed = apple
+    ? await confirmSheet(context,
+        title: "Delete your account?",
+        message: "This permanently removes your profile, friends and "
+          "settings. You'll confirm with your Apple Account next.",
+        confirmLabel: "Delete account")
+    : await showSheet<bool>(context,
+        (sheetContext) => DeleteAccountSheet(email: user.email ?? ""));
   if (confirmed != true) {
     return;
   }
   try {
+    if (apple) {
+      await revokeApple(user);
+    }
     await functions.httpsCallable("deleteAccount").call();
+  } on FirebaseAuthException catch (e) {
+    if (e.code != "canceled") {
+      showMessage(authError(e, "Couldn't delete your account. Try again"));
+    }
+    return;
   } on FirebaseFunctionsException catch (e) {
     showMessage(e.code == "failed-precondition"
       ? "Please log out and log back in to delete your account"
@@ -420,6 +437,14 @@ Future<void> deleteAccount(BuildContext context, String email) async {
   await FirebaseAuth.instance.signOut();
   showMessage("Account deleted");
   navigator.popUntil((route) => route.isFirst);
+}
+
+Future<void> revokeApple(User user) async {
+  final result = await user.reauthenticateWithProvider(appleProvider);
+  final code = result.additionalUserInfo?.authorizationCode;
+  if (code != null) {
+    await FirebaseAuth.instance.revokeTokenWithAuthorizationCode(code);
+  }
 }
 
 class DeleteAccountSheet extends StatefulWidget {

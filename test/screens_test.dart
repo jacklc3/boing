@@ -5,7 +5,9 @@ import 'package:boing/data/profiles.dart';
 import 'package:boing/screens/friend_screen.dart';
 import 'package:boing/screens/friends_screen.dart';
 import 'package:boing/screens/nearby_screen.dart';
+import 'package:boing/screens/sign_in_screen.dart';
 import 'package:boing/theme/theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -90,5 +92,18 @@ void main() {
     await tester.pumpWidget(app(const FriendRow(profile: priya,
       nearby: true)));
     expect(find.text('Nearby'), findsOneWidget);
+  });
+
+  testWidgets('sign in offers Apple only on iOS', (tester) async {
+    await tester.pumpWidget(MaterialApp(theme: boingTheme,
+      home: const SignInScreen()));
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue with Apple'), findsNothing);
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await tester.pumpWidget(MaterialApp(theme: boingTheme,
+      home: const SignInScreen(key: ValueKey('ios'))));
+    expect(find.text('Continue with Apple'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 }
