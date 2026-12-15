@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 
 import 'background_location.dart';
 import 'constants.dart';
@@ -13,7 +12,7 @@ class BackgroundLocationPage extends StatelessWidget {
 
   Future<void> allow(BuildContext context) async {
     final navigator = Navigator.of(context);
-    await Geolocator.requestPermission();
+    await requestBackgroundLocation();
     navigator.pop(await syncBackgroundUpdates());
   }
 

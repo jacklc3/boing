@@ -111,22 +111,6 @@ class FriendPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 20),
-                SizedBox(
-                  width: MediaQuery.of(context).size.width,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: () {},
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
-                      elevation: 0,
-                    ),
-                    child: const Text(
-                      "Poke",
-                      style: TextStyle(color: Colors.white)
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
                 const Divider(),
                 const SizedBox(height: 20),
                 SizedBox(

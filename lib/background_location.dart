@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:workmanager/workmanager.dart';
@@ -15,6 +16,8 @@ import 'significant_location.dart';
 
 const String backgroundTask = "reportPosition";
 const Duration backgroundFrequency = Duration(hours: 1);
+const MethodChannel backgroundPermission =
+  MethodChannel("boing/background_location");
 
 @pragma('vm:entry-point')
 void callbackDispatcher() {
@@ -58,6 +61,14 @@ Future<void> initBackgroundLocation() async {
     await Workmanager().initialize(callbackDispatcher);
   } else if (Platform.isIOS) {
     await SignificantLocation.listen(reportIfSharing);
+  }
+}
+
+Future<void> requestBackgroundLocation() async {
+  if (!Platform.isAndroid) {
+    await Geolocator.requestPermission();
+  } else if (canLocate(await requestForegroundLocation())) {
+    await backgroundPermission.invokeMethod("request");
   }
 }
 
