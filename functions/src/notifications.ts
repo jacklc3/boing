@@ -19,11 +19,11 @@ async function notify(recipient: Member, friend: string, friendName: string,
   if (!shouldNotify(recipient.presence, recipient.mutedPlaces)) {
     return;
   }
-  const fids = await devicesOf(recipient.uid);
-  if (fids.length === 0) {
+  const tokens = await devicesOf(recipient.uid);
+  if (tokens.length === 0) {
     return;
   }
-  const unregistered = await sender.send(fids, {
+  const unregistered = await sender.send(tokens, {
     title: "Boing!",
     body: `${friendName} is in ${recipient.presence.label} too`,
     tag: `together-${friend}`,

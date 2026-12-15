@@ -352,21 +352,21 @@ describe("Firestore rules", () => {
   describe("devices", () => {
     it("cannot be read or written by clients", async () => {
       await env.withSecurityRulesDisabled(async (context) => {
-        await setDoc(doc(context.firestore(), "devices/fid-alice"), {
+        await setDoc(doc(context.firestore(), "devices/token-alice"), {
           uid: "alice",
           updated: Timestamp.now(),
         });
       });
-      await assertFails(getDoc(doc(as("alice"), "devices/fid-alice")));
+      await assertFails(getDoc(doc(as("alice"), "devices/token-alice")));
       await assertFails(getDocs(query(
         collection(as("alice"), "devices"),
         where("uid", "==", "alice"),
       )));
-      await assertFails(setDoc(doc(as("alice"), "devices/fid-new"), {
+      await assertFails(setDoc(doc(as("alice"), "devices/token-new"), {
         uid: "alice",
         updated: serverTimestamp(),
       }));
-      await assertFails(deleteDoc(doc(as("alice"), "devices/fid-alice")));
+      await assertFails(deleteDoc(doc(as("alice"), "devices/token-alice")));
     });
   });
 

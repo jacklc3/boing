@@ -22,32 +22,44 @@ class PushNotifications {
 
   final FirebaseMessaging messaging = FirebaseMessaging.instance;
   final List<StreamSubscription<dynamic>> subscriptions = [];
-  String? fid;
+  String? token;
 
   Future<void> start(BuildContext context) async {
     if (subscriptions.isNotEmpty) {
       return;
     }
     subscriptions.addAll([
-      messaging.onRegistered.listen(registerDevice),
       FirebaseMessaging.onMessage.listen(showInApp),
       FirebaseMessaging.onMessageOpenedApp.listen(openFriend),
     ]);
-    final initial = await messaging.getInitialMessage();
-    if (initial != null) {
-      openFriend(initial);
+    try {
+      final initial = await messaging.getInitialMessage();
+      if (initial != null) {
+        openFriend(initial);
+      }
+    } catch (e) {
+      log(e.toString());
     }
-    if (context.mounted && await askPermission(context)) {
-      await messaging.register();
+    try {
+      if (context.mounted && await askPermission(context)) {
+        subscriptions.add(messaging.onTokenRefresh.listen(registerDevice,
+          onError: (Object e) => log(e.toString())));
+        final current = await messaging.getToken();
+        if (current != null) {
+          await registerDevice(current);
+        }
+      }
+    } catch (e) {
+      log(e.toString());
     }
   }
 
   Future<void> signOut() async {
-    final current = fid;
+    final current = token;
     if (current != null) {
       try {
         await functions.httpsCallable("unregisterDevice")
-          .call({"fid": current});
+          .call({"token": current});
       } catch (e) {
         log(e.toString());
       }
@@ -58,18 +70,19 @@ class PushNotifications {
   Future<void> stop() async {
     await Future.wait(subscriptions.map((sub) => sub.cancel()));
     subscriptions.clear();
-    fid = null;
+    token = null;
     try {
-      await messaging.unregister();
+      await messaging.deleteToken();
     } catch (e) {
       log(e.toString());
     }
   }
 
-  Future<void> registerDevice(String newFid) async {
-    fid = newFid;
+  Future<void> registerDevice(String newToken) async {
+    token = newToken;
     try {
-      await functions.httpsCallable("registerDevice").call({"fid": newFid});
+      await functions.httpsCallable("registerDevice")
+        .call({"token": newToken});
     } catch (e) {
       log(e.toString());
     }

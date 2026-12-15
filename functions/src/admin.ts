@@ -18,7 +18,8 @@ export const positionRef = (uid: string) =>
   db.collection("positions").doc(uid);
 export const settingsRef = (uid: string) => db.collection("settings").doc(uid);
 export const nearbyRef = (uid: string) => db.collection("nearby").doc(uid);
-export const deviceRef = (fid: string) => db.collection("devices").doc(fid);
+export const deviceRef = (token: string) =>
+  db.collection("devices").doc(token);
 export const pairRef = (a: string, b: string) =>
   db.collection("pairs").doc([a, b].sort().join("_"));
 export const profilePicture = (uid: string) =>

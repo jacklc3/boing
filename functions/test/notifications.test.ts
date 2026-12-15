@@ -22,7 +22,7 @@ import {
 } from "./helpers";
 
 interface Sent {
-  fids: string[];
+  tokens: string[];
   body: string;
   tag: string;
   data: Record<string, string>;
@@ -33,18 +33,19 @@ class FakeSender implements Sender {
 
   constructor(private unregistered: string[] = []) {}
 
-  async send(fids: string[], { body, tag, data }: Notification) {
-    this.sent.push({ fids: [...fids].sort(), body, tag, data });
-    return fids.filter((fid) => this.unregistered.includes(fid));
+  async send(tokens: string[], { body, tag, data }: Notification) {
+    this.sent.push({ tokens: [...tokens].sort(), body, tag, data });
+    return tokens.filter((token) => this.unregistered.includes(token));
   }
 }
 
-const fidOf = (u: TestUser, device = "phone") => `${device}-${u.uid}`;
+const tokenOf = (u: TestUser, device = "phone") =>
+  `${device}-${u.uid}:APA91b`;
 
 async function user(name?: string): Promise<TestUser> {
   const created = await createUser(name);
   await call("ensureUserRecords", created);
-  await call("registerDevice", created, { fid: fidOf(created) });
+  await call("registerDevice", created, { token: tokenOf(created) });
   return created;
 }
 
@@ -56,9 +57,9 @@ async function devices(u: TestUser): Promise<string[]> {
 
 async function emulatorSent(u: TestUser): Promise<Sent[]> {
   const snapshot = await db.collection("emulatorNotifications")
-    .where("fids", "array-contains", fidOf(u)).get();
+    .where("tokens", "array-contains", tokenOf(u)).get();
   return snapshot.docs.map((doc) => ({
-    fids: doc.get("fids"),
+    tokens: doc.get("tokens"),
     body: doc.get("body"),
     tag: doc.get("tag"),
     data: doc.get("data"),
@@ -92,65 +93,67 @@ describe("Notifications", () => {
 
   describe("device callables", () => {
     for (const name of ["registerDevice", "unregisterDevice"]) {
-      it(`${name} requires auth and a valid fid`, async () => {
-        await rejectsWith(call(name, undefined, { fid: "abc" }),
+      it(`${name} requires auth and a valid token`, async () => {
+        await rejectsWith(call(name, undefined, { token: "abc" }),
           "UNAUTHENTICATED");
-        for (const data of [{}, { fid: 7 }, { fid: "" }, { fid: "a/b" },
-          { fid: "a b" }, { fid: "a".repeat(129) }]) {
+        for (const data of [{}, { token: 7 }, { token: "" }, { token: "a/b" },
+          { token: "a b" }, { token: "a".repeat(513) }]) {
           await rejectsWith(call(name, alice, data), "INVALID_ARGUMENT");
         }
+        await call(name, alice, { token: "a".repeat(512) });
       });
     }
 
     it("registers several devices with a server time", async () => {
-      await call("registerDevice", alice, { fid: fidOf(alice, "tablet") });
+      await call("registerDevice", alice, { token: tokenOf(alice, "tablet") });
       deepStrictEqual(await devices(alice),
-        [fidOf(alice), fidOf(alice, "tablet")].sort());
-      const device = await deviceRef(fidOf(alice)).get();
+        [tokenOf(alice), tokenOf(alice, "tablet")].sort());
+      const device = await deviceRef(tokenOf(alice)).get();
       strictEqual(device.get("uid"), alice.uid);
       strictEqual(device.get("updated") instanceof Timestamp, true);
     });
 
     it("moves a device to whoever registers it last", async () => {
-      await call("registerDevice", bob, { fid: fidOf(alice) });
+      await call("registerDevice", bob, { token: tokenOf(alice) });
       deepStrictEqual(await devices(alice), []);
-      deepStrictEqual(await devices(bob), [fidOf(alice), fidOf(bob)].sort());
+      deepStrictEqual(await devices(bob),
+        [tokenOf(alice), tokenOf(bob)].sort());
     });
 
     it("unregisters only the caller's own device", async () => {
-      await call("unregisterDevice", bob, { fid: fidOf(alice) });
-      deepStrictEqual(await devices(alice), [fidOf(alice)]);
-      await call("unregisterDevice", alice, { fid: fidOf(alice) });
+      await call("unregisterDevice", bob, { token: tokenOf(alice) });
+      deepStrictEqual(await devices(alice), [tokenOf(alice)]);
+      await call("unregisterDevice", alice, { token: tokenOf(alice) });
       deepStrictEqual(await devices(alice), []);
-      await call("unregisterDevice", alice, { fid: "unknown" });
+      await call("unregisterDevice", alice, { token: "unknown" });
     });
 
     it("removes devices not refreshed for 60 days", async () => {
-      await deviceRef(fidOf(bob)).update({
+      await deviceRef(tokenOf(bob)).update({
         updated: Timestamp.fromMillis(Date.now() - 61 * 24 * 60 * 60 * 1000),
       });
       await removeStaleDevices();
       deepStrictEqual(await devices(bob), []);
-      deepStrictEqual(await devices(alice), [fidOf(alice)]);
+      deepStrictEqual(await devices(alice), [tokenOf(alice)]);
     });
 
     it("deleteAccount removes the user's devices", async () => {
       await call("deleteAccount", alice);
       deepStrictEqual(await devices(alice), []);
-      deepStrictEqual(await devices(bob), [fidOf(bob)]);
+      deepStrictEqual(await devices(bob), [tokenOf(bob)]);
     });
   });
 
   describe("FCM message", () => {
     it("tags by friend so a newer notification replaces the older one",
       () => {
-        deepStrictEqual(multicastMessage(["fid-1", "fid-2"], {
+        deepStrictEqual(multicastMessage(["token-1", "token-2"], {
           title: "Boing!",
           body: "Bob is in Oxford, UK too",
           tag: "together-bob",
           data: { type: "together", uid: "bob" },
         }), {
-          fids: ["fid-1", "fid-2"],
+          tokens: ["token-1", "token-2"],
           notification: { title: "Boing!", body: "Bob is in Oxford, UK too" },
           data: { type: "together", uid: "bob" },
           android: { priority: "high", notification: { tag: "together-bob" } },
@@ -165,7 +168,7 @@ describe("Notifications", () => {
   describe("notifyMeeting", () => {
     it("tells each user who is nearby, in their own place", async () => {
       const sender = new FakeSender();
-      await call("registerDevice", alice, { fid: fidOf(alice, "tablet") });
+      await call("registerDevice", alice, { token: tokenOf(alice, "tablet") });
       await notifyMeeting({
         a: member(alice, "Oxford, UK"),
         b: member(bob, "Abingdon, UK"),
@@ -173,13 +176,13 @@ describe("Notifications", () => {
       deepStrictEqual(sender.sent.sort((x, y) => x.body.localeCompare(y.body)),
         [
           {
-            fids: [fidOf(bob)],
+            tokens: [tokenOf(bob)],
             body: "Alice is in Abingdon, UK too",
             tag: `together-${alice.uid}`,
             data: { type: "together", uid: alice.uid },
           },
           {
-            fids: [fidOf(alice), fidOf(alice, "tablet")].sort(),
+            tokens: [tokenOf(alice), tokenOf(alice, "tablet")].sort(),
             body: "Bob is in Oxford, UK too",
             tag: `together-${bob.uid}`,
             data: { type: "together", uid: bob.uid },
@@ -196,7 +199,8 @@ describe("Notifications", () => {
           }),
           b: member(bob, "Oxford, UK"),
         }, sender);
-        deepStrictEqual(sender.sent.map((sent) => sent.fids), [[fidOf(bob)]]);
+        deepStrictEqual(sender.sent.map((sent) => sent.tokens),
+          [[tokenOf(bob)]]);
       });
 
     it("ignores muted places elsewhere", async () => {
@@ -218,7 +222,8 @@ describe("Notifications", () => {
       };
       meeting.b.presence.paused = true;
       await notifyMeeting(meeting, sender);
-      deepStrictEqual(sender.sent.map((sent) => sent.fids), [[fidOf(alice)]]);
+      deepStrictEqual(sender.sent.map((sent) => sent.tokens),
+        [[tokenOf(alice)]]);
     });
 
     it("skips users without devices and names nameless friends",
@@ -235,14 +240,14 @@ describe("Notifications", () => {
       });
 
     it("prunes devices FCM reports as unregistered", async () => {
-      await call("registerDevice", alice, { fid: fidOf(alice, "old") });
-      const sender = new FakeSender([fidOf(alice, "old")]);
+      await call("registerDevice", alice, { token: tokenOf(alice, "old") });
+      const sender = new FakeSender([tokenOf(alice, "old")]);
       await notifyMeeting({
         a: member(alice, "Oxford, UK"),
         b: member(bob, "Oxford, UK"),
       }, sender);
-      deepStrictEqual(await devices(alice), [fidOf(alice)]);
-      deepStrictEqual(await devices(bob), [fidOf(bob)]);
+      deepStrictEqual(await devices(alice), [tokenOf(alice)]);
+      deepStrictEqual(await devices(bob), [tokenOf(bob)]);
     });
   });
 
@@ -271,7 +276,7 @@ describe("Notifications", () => {
       await at(bob, 51.67, "Abingdon, UK");
       await eventually(async () => {
         deepStrictEqual(await emulatorSent(alice), [{
-          fids: [fidOf(alice)],
+          tokens: [tokenOf(alice)],
           body: "Bob is in Oxford, UK too",
           tag: `together-${bob.uid}`,
           data: { type: "together", uid: bob.uid },

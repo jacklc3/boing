@@ -2,7 +2,7 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { onCall } from "firebase-functions/v2/https";
 
 import { db, deviceRef } from "./admin";
-import { requireAuth, requireFid } from "./validation";
+import { requireAuth, requireToken } from "./validation";
 
 export const DEVICE_EXPIRY_MS = 60 * 24 * 60 * 60 * 1000;
 
@@ -11,8 +11,8 @@ export async function devicesOf(uid: string): Promise<string[]> {
   return devices.docs.map((doc) => doc.id);
 }
 
-export async function removeDevices(fids: string[]): Promise<void> {
-  await Promise.all(fids.map((fid) => deviceRef(fid).delete()));
+export async function removeDevices(tokens: string[]): Promise<void> {
+  await Promise.all(tokens.map((token) => deviceRef(token).delete()));
 }
 
 export async function removeStaleDevices(now = Date.now()): Promise<void> {
@@ -24,15 +24,15 @@ export async function removeStaleDevices(now = Date.now()): Promise<void> {
 
 export const registerDevice = onCall(async (request) => {
   const uid = requireAuth(request);
-  const fid = requireFid(request.data);
-  await deviceRef(fid).set({ uid, updated: FieldValue.serverTimestamp() });
+  const token = requireToken(request.data);
+  await deviceRef(token).set({ uid, updated: FieldValue.serverTimestamp() });
 });
 
 export const unregisterDevice = onCall(async (request) => {
   const uid = requireAuth(request);
-  const fid = requireFid(request.data);
+  const token = requireToken(request.data);
   await db.runTransaction(async (tx) => {
-    const device = await tx.get(deviceRef(fid));
+    const device = await tx.get(deviceRef(token));
     if (device.get("uid") === uid) {
       tx.delete(device.ref);
     }
