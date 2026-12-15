@@ -1,4 +1,4 @@
-import 'package:boing/position_reporter.dart';
+import 'package:boing/services/position_reporter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

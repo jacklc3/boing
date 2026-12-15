@@ -6,7 +6,6 @@ import {
   isMuted,
   nextPairState,
   Presence,
-  shouldNotify,
   STALE_AFTER_MS,
   TOGETHER_KM,
 } from "../../src/proximity";
@@ -20,7 +19,6 @@ function at(km: number, overrides: Partial<Presence> = {}): Presence {
     lng: 0,
     label: "Somewhere",
     time: NOW,
-    paused: false,
     ...overrides,
   };
 }
@@ -42,11 +40,10 @@ describe("proximity", () => {
       strictEqual(isFresh(at(0, { time: NOW - STALE_AFTER_MS }), NOW), true);
     });
 
-    it("rejects older, missing and paused positions", () => {
+    it("rejects older and missing positions", () => {
       strictEqual(isFresh(at(0, { time: NOW - STALE_AFTER_MS - 1 }), NOW),
         false);
       strictEqual(isFresh(undefined, NOW), false);
-      strictEqual(isFresh(at(0, { paused: true }), NOW), false);
     });
   });
 
@@ -81,13 +78,6 @@ describe("proximity", () => {
       deepStrictEqual(nextPairState(true, origin, undefined, NOW),
         { together: true, visible: false });
     });
-
-    it("treats paused users as stale", () => {
-      deepStrictEqual(nextPairState(false, origin, at(1, { paused: true }),
-        NOW), apart);
-      deepStrictEqual(nextPairState(true, at(500, { paused: true }), origin,
-        NOW), { together: true, visible: false });
-    });
   });
 });
 
@@ -106,14 +96,5 @@ describe("muting", () => {
 
   it("mutes nowhere without places", () => {
     strictEqual(isMuted({ lat: 51.75, lng: -1.26 }, []), false);
-  });
-
-  it("notifies unless paused or muted", () => {
-    const here = { ...at(0), lat: 51.75, lng: -1.26 };
-    strictEqual(shouldNotify(here, []), true);
-    strictEqual(shouldNotify(here, [home]), false);
-    strictEqual(shouldNotify({ ...here, paused: true }, []), false);
-    strictEqual(shouldNotify({ ...here, lat: 48.86, lng: 2.35 }, [home]),
-      true);
   });
 });

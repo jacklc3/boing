@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:boing/stream_utils.dart';
+import 'package:boing/data/stream_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

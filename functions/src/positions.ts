@@ -7,7 +7,6 @@ import { removeStaleDevices } from "./devices";
 import { updatePairsOf } from "./pairs";
 import { isPaused } from "./presence";
 import { STALE_AFTER_MS } from "./proximity";
-import { defaultSender } from "./sender";
 
 const FAILED_PRECONDITION = 9;
 
@@ -23,7 +22,7 @@ export const onPositionWritten = onDocumentWritten(
       await position.ref.delete();
       return;
     }
-    await updatePairsOf(uid, defaultSender());
+    await updatePairsOf(uid);
   });
 
 export const onSettingsWritten = onDocumentWritten(

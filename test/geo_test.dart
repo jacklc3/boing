@@ -1,4 +1,4 @@
-import 'package:boing/geo.dart';
+import 'package:boing/data/geo.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geocoding/geocoding.dart';
 
@@ -47,5 +47,10 @@ void main() {
       expect(placeLabel(Placemark(locality: 'Oxford')), isNull);
       expect(placeLabel(Placemark(locality: 'Oxford', country: '')), isNull);
     });
+  });
+
+  test('cityOf keeps the place before the country', () {
+    expect(cityOf('Oxford, United Kingdom'), 'Oxford');
+    expect(cityOf('Iceland'), 'Iceland');
   });
 }

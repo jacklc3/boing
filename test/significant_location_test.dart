@@ -1,4 +1,4 @@
-import 'package:boing/significant_location.dart';
+import 'package:boing/services/significant_location.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

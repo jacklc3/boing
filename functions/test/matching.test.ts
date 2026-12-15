@@ -11,7 +11,6 @@ import {
 } from "../src/admin";
 import { updatePairsOf } from "../src/pairs";
 import { removeStalePositions } from "../src/positions";
-import { Sender } from "../src/sender";
 import {
   call,
   clearFirestore,
@@ -22,9 +21,7 @@ import {
 
 const BASE_LAT = 51.0;
 const HOUR = 60 * 60 * 1000;
-const quiet: Sender = { send: async () => [] };
-
-const evaluatePairsOf = (uid: string) => updatePairsOf(uid, quiet);
+const evaluatePairsOf = updatePairsOf;
 
 async function user(name: string): Promise<TestUser> {
   const created = await createUser(name);

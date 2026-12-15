@@ -7,13 +7,12 @@ export function requireAuth(request: CallableRequest): string {
   return request.auth.uid;
 }
 
-export function requireRecentSignIn(
-  request: CallableRequest,
-  maxAgeSeconds = 5 * 60,
-): string {
+const RECENT_SIGN_IN_SECONDS = 5 * 60;
+
+export function requireRecentSignIn(request: CallableRequest): string {
   const uid = requireAuth(request);
   const signedInAt = request.auth?.token.auth_time ?? 0;
-  if (Date.now() / 1000 - signedInAt > maxAgeSeconds) {
+  if (Date.now() / 1000 - signedInAt > RECENT_SIGN_IN_SECONDS) {
     throw new HttpsError("failed-precondition", "Recent sign-in required");
   }
   return uid;
@@ -35,16 +34,11 @@ export function requireString(
   return trimmed;
 }
 
-export function requireUid(data: unknown): string {
+export function requireOtherUid(data: unknown, caller: string): string {
   const uid = requireString(data, "uid");
   if (uid.includes("/")) {
     throw new HttpsError("invalid-argument", "uid is invalid");
   }
-  return uid;
-}
-
-export function requireOtherUid(data: unknown, caller: string): string {
-  const uid = requireUid(data);
   if (uid === caller) {
     throw new HttpsError("invalid-argument", "uid must not be your own");
   }

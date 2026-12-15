@@ -90,14 +90,15 @@ describe("Firestore rules", () => {
       await assertSucceeds(setDoc(doc(as("dave"), "data/dave"), {
         name: "Dave",
         status: "New here",
-        photo: "https://example.com/dave.jpg",
+        from: "Sydney",
+        based: "Oxford",
       }));
       await assertSucceeds(updateDoc(doc(as("alice"), "data/alice"), {
         status: "Travelling",
       }));
       await assertSucceeds(setDoc(
         doc(as("alice"), "data/alice"),
-        { name: "Alicia" },
+        { name: "Alicia", status: "", from: "Leeds", based: "" },
         { merge: true },
       ));
     });
@@ -126,12 +127,16 @@ describe("Firestore rules", () => {
       const alice = doc(as("alice"), "data/alice");
       await assertFails(updateDoc(alice, { name: 42 }));
       await assertFails(updateDoc(alice, { name: "a".repeat(101) }));
-      await assertFails(updateDoc(alice, { status: "a".repeat(501) }));
-      await assertFails(updateDoc(alice, { photo: ["not", "a", "string"] }));
-      await assertFails(updateDoc(alice, { photo: "a".repeat(2049) }));
+      await assertFails(updateDoc(alice, { status: "a".repeat(101) }));
+      await assertFails(updateDoc(alice, { from: "a".repeat(41) }));
+      await assertFails(updateDoc(alice, { based: "a".repeat(41) }));
+      await assertFails(updateDoc(alice, { from: 7 }));
+      await assertFails(updateDoc(alice, { photo: "https://example.com/a.jpg" }));
       await assertSucceeds(updateDoc(alice, {
         name: "a".repeat(100),
-        status: "a".repeat(500),
+        status: "a".repeat(100),
+        from: "a".repeat(40),
+        based: "a".repeat(40),
       }));
     });
 
@@ -269,7 +274,11 @@ describe("Firestore rules", () => {
     it("lets the owner pause and mute places", async () => {
       await assertSucceeds(setDoc(doc(as("alice"), "settings/alice"), {
         paused: true,
-        mutedPlaces: [place(), { lat: 0, lng: 0, radius: 0.5 }],
+        mutedPlaces: [
+          place(),
+          place({ area: "Oxford" }),
+          { lat: 0, lng: 0, radius: 0.5 },
+        ],
       }));
       await assertSucceeds(updateDoc(doc(as("alice"), "settings/alice"), {
         mutedPlaces: Array.from({ length: 5 }, () => place({ radius: 50 })),
@@ -300,6 +309,8 @@ describe("Firestore rules", () => {
         place({ radius: "10" }),
         place({ label: "a".repeat(101) }),
         place({ label: 3 }),
+        place({ area: "a".repeat(101) }),
+        place({ area: false }),
         place({ extra: true }),
         { lat: 51.75, lng: -1.26 },
         "home",

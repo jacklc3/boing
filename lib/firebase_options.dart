@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDX12hrV-wG8jkIq41M-CaUJDvjcUqiNRI',
-    appId: '1:944824835558:android:ce4ece396b7de3d329ca27',
+    appId: '1:944824835558:android:99c26dd851c2dbf729ca27',
     messagingSenderId: '944824835558',
     projectId: 'boing-fb',
     storageBucket: 'boing-fb.firebasestorage.app',
@@ -59,10 +59,10 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCpscQDMYbqgGOI37R4nrNnNv7Onowj7Y0',
-    appId: '1:944824835558:ios:a1c66bed9db0327d29ca27',
+    appId: '1:944824835558:ios:bde85d5e6052ef6429ca27',
     messagingSenderId: '944824835558',
     projectId: 'boing-fb',
     storageBucket: 'boing-fb.firebasestorage.app',
-    iosBundleId: 'com.example.boing',
+    iosBundleId: 'app.boing',
   );
 }

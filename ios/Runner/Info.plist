@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>boing</string>
+	<string>Boing</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -51,7 +51,5 @@
   <string>Boing checks your approximate location in the background so it can tell you when a friend is nearby, even when the app is closed.</string>
   <key>NSCameraUsageDescription</key>
   <string>Boing uses your camera to scan friends' QR codes.</string>
-  <key>NSPhotoLibraryUsageDescription</key>
-  <string>Boing uses your photos so you can choose a profile picture.</string>
 </dict>
 </plist>

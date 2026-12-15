@@ -1,4 +1,4 @@
-import 'package:boing/push_notifications.dart';
+import 'package:boing/services/push_notifications.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_test/flutter_test.dart';
 

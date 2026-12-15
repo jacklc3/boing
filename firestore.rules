@@ -30,12 +30,13 @@ service cloud.firestore {
     function isValidMutedPlace(place) {
       return place is map
         && place.keys().hasAll(['lat', 'lng', 'radius'])
-        && place.keys().hasOnly(['lat', 'lng', 'radius', 'label'])
+        && place.keys().hasOnly(['lat', 'lng', 'radius', 'label', 'area'])
         && isValidPoint(place)
         && place.radius is number
         && place.radius > 0
         && place.radius <= 50
-        && isStringOrAbsent(place, 'label', 100);
+        && isStringOrAbsent(place, 'label', 100)
+        && isStringOrAbsent(place, 'area', 100);
     }
 
     function areValidMutedPlaces(places) {
@@ -66,14 +67,16 @@ service cloud.firestore {
 
     function isValidProfile(data) {
       return isStringOrAbsent(data, 'name', 100)
-        && isStringOrAbsent(data, 'status', 500)
-        && isStringOrAbsent(data, 'photo', 2048);
+        && isStringOrAbsent(data, 'status', 100)
+        && isStringOrAbsent(data, 'from', 40)
+        && isStringOrAbsent(data, 'based', 40);
     }
 
     match /data/{uid} {
       allow read: if signedIn();
       allow create, update: if isOwner(uid)
-        && request.resource.data.keys().hasOnly(['name', 'status', 'photo'])
+        && request.resource.data.keys()
+          .hasOnly(['name', 'status', 'from', 'based'])
         && isValidProfile(request.resource.data);
     }
 

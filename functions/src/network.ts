@@ -1,13 +1,11 @@
 import { DocumentSnapshot, Transaction } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 
-import { db, networkRef } from "./admin";
+import { dataRef, db, networkRef } from "./admin";
 import { updatePair } from "./pairs";
-import { defaultSender } from "./sender";
 import { requireAuth, requireOtherUid, requireString } from "./validation";
 
-export type RequestResult =
-  "added" | "friends" | "requested" | "notFound" | "self";
+type RequestResult = "added" | "friends" | "requested" | "notFound" | "self";
 
 interface Network {
   friends: string[];
@@ -30,7 +28,7 @@ function removing(list: string[], uid: string): string[] {
 }
 
 function writeNetwork(tx: Transaction, uid: string, network: Network) {
-  tx.set(networkRef(uid), network, { merge: true });
+  tx.set(networkRef(uid), network);
 }
 
 async function getNetworks(tx: Transaction, a: string, b: string) {
@@ -50,32 +48,65 @@ function befriend(tx: Transaction, a: string, aNet: Network, b: string,
   });
 }
 
-async function findUidByQrid(qrid: string): Promise<string | undefined> {
+type Target =
+  { result: "found"; target: string } | { result: "notFound" | "self" };
+
+async function findTarget(uid: string, data: unknown): Promise<Target> {
   const match = await db.collection("private")
-    .where("qrid", "==", qrid)
+    .where("qrid", "==", requireString(data, "qrid"))
     .limit(1)
     .get();
-  return match.docs[0]?.id;
+  const target = match.docs[0]?.id;
+  if (target === undefined) {
+    return { result: "notFound" };
+  }
+  return target === uid ? { result: "self" } : { result: "found", target };
 }
+
+function existingLink(theirs: Network, uid: string) {
+  if (theirs.friends.includes(uid)) {
+    return "friends";
+  }
+  return theirs.requests.includes(uid) ? "requested" : undefined;
+}
+
+function requireRequest(own: Network, requester: string) {
+  if (!own.requests.includes(requester)) {
+    throw new HttpsError("failed-precondition", "No request from this user");
+  }
+}
+
+type CodeLookup =
+  { result: "found"; name: string } |
+  { result: "notFound" | "self" | "friends" | "requested" };
+
+export const lookupFriendCode = onCall(
+  async (request): Promise<CodeLookup> => {
+    const uid = requireAuth(request);
+    const found = await findTarget(uid, request.data);
+    if (found.result !== "found") {
+      return found;
+    }
+    const [network, data] =
+      await db.getAll(networkRef(found.target), dataRef(found.target));
+    const link = existingLink(readNetwork(network), uid);
+    return link ? { result: link } :
+      { result: "found", name: data.get("name") ?? "" };
+  });
 
 export const sendFriendRequest = onCall(
   async (request): Promise<RequestResult> => {
     const uid = requireAuth(request);
-    const qrid = requireString(request.data, "qrid");
-    const target = await findUidByQrid(qrid);
-    if (target === undefined) {
-      return "notFound";
+    const found = await findTarget(uid, request.data);
+    if (found.result !== "found") {
+      return found.result;
     }
-    if (target === uid) {
-      return "self";
-    }
+    const { target } = found;
     const result = await db.runTransaction(async (tx) => {
       const [own, theirs] = await getNetworks(tx, uid, target);
-      if (theirs.friends.includes(uid)) {
-        return "friends";
-      }
-      if (theirs.requests.includes(uid)) {
-        return "requested";
+      const link = existingLink(theirs, uid);
+      if (link) {
+        return link;
       }
       if (own.requests.includes(target)) {
         befriend(tx, uid, own, target, theirs);
@@ -88,7 +119,7 @@ export const sendFriendRequest = onCall(
       return "added";
     });
     if (result === "befriended") {
-      await updatePair(uid, target, defaultSender());
+      await updatePair(uid, target);
       return "added";
     }
     return result;
@@ -99,12 +130,10 @@ export const acceptFriendRequest = onCall(async (request) => {
   const requester = requireOtherUid(request.data, uid);
   await db.runTransaction(async (tx) => {
     const [own, theirs] = await getNetworks(tx, uid, requester);
-    if (!own.requests.includes(requester)) {
-      throw new HttpsError("failed-precondition", "No request from this user");
-    }
+    requireRequest(own, requester);
     befriend(tx, uid, own, requester, theirs);
   });
-  await updatePair(uid, requester, defaultSender());
+  await updatePair(uid, requester);
 });
 
 export const declineFriendRequest = onCall(async (request) => {
@@ -112,9 +141,7 @@ export const declineFriendRequest = onCall(async (request) => {
   const requester = requireOtherUid(request.data, uid);
   await db.runTransaction(async (tx) => {
     const own = readNetwork(await tx.get(networkRef(uid)));
-    if (!own.requests.includes(requester)) {
-      throw new HttpsError("failed-precondition", "No request from this user");
-    }
+    requireRequest(own, requester);
     writeNetwork(tx, uid, {
       friends: own.friends,
       requests: removing(own.requests, requester),
@@ -141,5 +168,5 @@ export const removeFriend = onCall(async (request) => {
       });
     }
   });
-  await updatePair(uid, friend, defaultSender());
+  await updatePair(uid, friend);
 });

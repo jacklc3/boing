@@ -18,12 +18,14 @@ import { logger } from "firebase-functions/v2";
 import { Meeting, notifyMeeting } from "./notifications";
 import { readMutedPlaces, readPresence } from "./presence";
 import { nextPairState } from "./proximity";
-import { Sender } from "./sender";
+import { defaultSender } from "./sender";
 
 function isFriendOf(network: DocumentSnapshot, uid: string): boolean {
-  const friends = network.get("friends");
-  return Array.isArray(friends) && friends.includes(uid);
+  return (network.get("friends") ?? []).includes(uid);
 }
+
+export const pairsOf = (uid: string) =>
+  db.collection("pairs").where("users", "array-contains", uid).get();
 
 function setNearby(tx: Transaction, uid: string, friend: string,
     entry: unknown) {
@@ -41,12 +43,12 @@ function hideNearby(tx: Transaction, a: string, b: string) {
   setNearby(tx, b, a, FieldValue.delete());
 }
 
-export async function evaluatePair(
+async function evaluatePair(
   a: string,
   b: string,
-  now = Date.now(),
 ): Promise<Meeting | undefined> {
   return db.runTransaction(async (tx) => {
+    const now = Date.now();
     const [pair, networkA, networkB, positionA, positionB, settingsA,
       settingsB] = await tx.getAll(
       pairRef(a, b),
@@ -88,18 +90,18 @@ export async function evaluatePair(
   });
 }
 
-export async function updatePair(a: string, b: string, sender: Sender) {
+export async function updatePair(a: string, b: string) {
   const meeting = await evaluatePair(a, b);
   if (meeting) {
-    await notifyMeeting(meeting, sender).catch((error) =>
+    await notifyMeeting(meeting, defaultSender()).catch((error) =>
       logger.error("Failed to notify a meeting", error, { a, b }));
   }
 }
 
-export async function updatePairsOf(uid: string, sender: Sender) {
+export async function updatePairsOf(uid: string) {
   const [network, pairs] = await Promise.all([
     networkRef(uid).get(),
-    db.collection("pairs").where("users", "array-contains", uid).get(),
+    pairsOf(uid),
   ]);
   const others = new Set<string>(network.get("friends") ?? []);
   for (const pair of pairs.docs) {
@@ -108,5 +110,5 @@ export async function updatePairsOf(uid: string, sender: Sender) {
     }
   }
   others.delete(uid);
-  await Promise.all([...others].map((other) => updatePair(uid, other, sender)));
+  await Promise.all([...others].map((other) => updatePair(uid, other)));
 }

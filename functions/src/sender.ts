@@ -1,4 +1,3 @@
-import { FieldValue } from "firebase-admin/firestore";
 import { MulticastMessage, SendResponse } from "firebase-admin/messaging";
 
 import { db, messaging } from "./admin";
@@ -58,7 +57,7 @@ export function multicastMessage(
   };
 }
 
-export const fcmSender: Sender = {
+const fcmSender: Sender = {
   async send(tokens, notification) {
     const response = await messaging.sendEachForMulticast(
       multicastMessage(tokens, notification));
@@ -66,12 +65,11 @@ export const fcmSender: Sender = {
   },
 };
 
-export const emulatorSender: Sender = {
+const emulatorSender: Sender = {
   async send(tokens, notification) {
     await db.collection("emulatorNotifications").add({
       tokens,
       ...notification,
-      time: FieldValue.serverTimestamp(),
     });
     return [];
   },

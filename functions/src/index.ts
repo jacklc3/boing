@@ -4,6 +4,7 @@ export { registerDevice, unregisterDevice } from "./devices";
 export {
   acceptFriendRequest,
   declineFriendRequest,
+  lookupFriendCode,
   removeFriend,
   sendFriendRequest,
 } from "./network";

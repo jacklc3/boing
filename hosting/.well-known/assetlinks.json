@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.boing",
+      "sha256_cert_fingerprints": [
+        "B1:A8:50:9F:E5:23:C4:EE:F8:D6:B0:AD:AA:6E:EF:8D:16:8B:EE:FC:95:70:04:D9:46:18:A7:89:B0:58:8D:C6",
+        "0E:44:0D:8E:13:BE:87:54:19:05:FC:2D:DE:DE:51:77:73:AB:4F:FE:1C:5D:00:74:13:F3:72:57:D4:A1:A1:42"
+      ]
+    }
+  }
+]

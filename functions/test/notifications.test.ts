@@ -11,7 +11,7 @@ import {
   settingsRef,
 } from "../src/admin";
 import { removeStaleDevices } from "../src/devices";
-import { Meeting, notifyMeeting } from "../src/notifications";
+import { notifyMeeting } from "../src/notifications";
 import {
   failureDetails,
   isUnregistered,
@@ -83,7 +83,6 @@ function member(u: TestUser, label: string, overrides = {}) {
       lng: -1.26,
       label,
       time: Date.now(),
-      paused: false,
     },
     mutedPlaces: [],
     ...overrides,
@@ -270,18 +269,6 @@ describe("Notifications", () => {
         b: member(bob, "Oxford, UK"),
       }, sender);
       strictEqual(sender.sent.length, 2);
-    });
-
-    it("skips a paused recipient", async () => {
-      const sender = new FakeSender();
-      const meeting: Meeting = {
-        a: member(alice, "Oxford, UK"),
-        b: member(bob, "Oxford, UK"),
-      };
-      meeting.b.presence.paused = true;
-      await notifyMeeting(meeting, sender);
-      deepStrictEqual(sender.sent.map((sent) => sent.tokens),
-        [[tokenOf(alice)]]);
     });
 
     it("skips users without devices and names nameless friends",

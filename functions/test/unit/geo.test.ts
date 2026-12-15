@@ -1,6 +1,6 @@
 import { ok, strictEqual } from "node:assert/strict";
 
-import { distanceKm, roundCoordinate, roundPoint } from "../../src/geo";
+import { distanceKm } from "../../src/geo";
 
 const near = (actual: number, expected: number, tolerance: number) =>
   ok(Math.abs(actual - expected) <= tolerance,
@@ -34,21 +34,6 @@ describe("geo", () => {
 
     it("handles antipodes", () => {
       near(distanceKm({ lat: 0, lng: 0 }, { lat: 0, lng: 180 }), 20015, 1);
-    });
-  });
-
-  describe("roundCoordinate", () => {
-    it("rounds to two decimal places", () => {
-      strictEqual(roundCoordinate(51.75489), 51.75);
-      strictEqual(roundCoordinate(51.755001), 51.76);
-      strictEqual(roundCoordinate(-1.25777), -1.26);
-      strictEqual(roundCoordinate(0.004), 0);
-      strictEqual(roundCoordinate(180), 180);
-    });
-
-    it("moves a point by at most about 0.8 km", () => {
-      const point = { lat: 51.754999, lng: -1.254999 };
-      ok(distanceKm(point, roundPoint(point)) < 0.8);
     });
   });
 });

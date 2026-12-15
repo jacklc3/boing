@@ -2,10 +2,10 @@ import { logger } from "firebase-functions/v2";
 
 import { dataRef, db } from "./admin";
 import { devicesOf, removeDevices } from "./devices";
-import { MutedPlace, Presence, shouldNotify } from "./proximity";
+import { isMuted, MutedPlace, Presence } from "./proximity";
 import { failureDetails, isUnregistered, Sender } from "./sender";
 
-export interface Member {
+interface Member {
   uid: string;
   presence: Presence;
   mutedPlaces: MutedPlace[];
@@ -18,7 +18,7 @@ export interface Meeting {
 
 async function notify(recipient: Member, friend: string, friendName: string,
     sender: Sender) {
-  if (!shouldNotify(recipient.presence, recipient.mutedPlaces)) {
+  if (isMuted(recipient.presence, recipient.mutedPlaces)) {
     return;
   }
   const tokens = await devicesOf(recipient.uid);

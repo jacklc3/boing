@@ -1,4 +1,4 @@
-import 'package:boing/location_service.dart';
+import 'package:boing/services/location_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 

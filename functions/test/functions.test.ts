@@ -5,7 +5,6 @@ import {
   dataRef,
   networkRef,
   privateRef,
-  profilePicture,
 } from "../src/admin";
 import {
   call,
@@ -42,6 +41,7 @@ describe("Cloud Functions", () => {
   describe("every callable", () => {
     for (const name of [
       "ensureUserRecords",
+      "lookupFriendCode",
       "sendFriendRequest",
       "acceptFriendRequest",
       "declineFriendRequest",
@@ -83,14 +83,6 @@ describe("Cloud Functions", () => {
       deepStrictEqual((await dataRef(user.uid).get()).data(), {});
     });
 
-    it("adds a missing name to an existing profile", async () => {
-      const user = await createUser("Alice");
-      await dataRef(user.uid).set({ status: "Hi" });
-      await call("ensureUserRecords", user);
-      deepStrictEqual((await dataRef(user.uid).get()).data(),
-        { name: "Alice", status: "Hi" });
-    });
-
     it("is idempotent and keeps existing values", async () => {
       const user = await ensured("Alice");
       const first = await qrid(user.uid);
@@ -102,6 +94,42 @@ describe("Cloud Functions", () => {
         { name: "Al", status: "Hi" });
       deepStrictEqual(await network(user.uid),
         { friends: ["bob"], requests: ["carol"] });
+    });
+  });
+
+  describe("lookupFriendCode", () => {
+    let alice: TestUser;
+    let bob: TestUser;
+
+    beforeEach(async () => {
+      alice = await ensured("Alice");
+      bob = await ensured("Bob");
+    });
+
+    it("validates the qrid", async () => {
+      await rejectsWith(call("lookupFriendCode", alice, { qrid: " " }),
+        "INVALID_ARGUMENT");
+    });
+
+    it("names the code's owner", async () => {
+      deepStrictEqual(await call("lookupFriendCode", alice,
+        { qrid: await qrid(bob.uid) }), { result: "found", name: "Bob" });
+    });
+
+    it("reports unknown and own codes", async () => {
+      deepStrictEqual(await call("lookupFriendCode", alice, { qrid: "nope" }),
+        { result: "notFound" });
+      deepStrictEqual(await call("lookupFriendCode", alice,
+        { qrid: await qrid(alice.uid) }), { result: "self" });
+    });
+
+    it("reports existing friends and requests", async () => {
+      await setNetwork(bob.uid, [], [alice.uid]);
+      deepStrictEqual(await call("lookupFriendCode", alice,
+        { qrid: await qrid(bob.uid) }), { result: "requested" });
+      await setNetwork(bob.uid, [alice.uid], []);
+      deepStrictEqual(await call("lookupFriendCode", alice,
+        { qrid: await qrid(bob.uid) }), { result: "friends" });
     });
   });
 
@@ -302,9 +330,6 @@ describe("Cloud Functions", () => {
       await setNetwork(alice.uid, [bob.uid], [carol.uid]);
       await setNetwork(bob.uid, [alice.uid, carol.uid], []);
       await setNetwork(carol.uid, [], [alice.uid, bob.uid]);
-      await profilePicture(alice.uid).save(Buffer.from([0xff, 0xd8]), {
-        contentType: "image/jpeg",
-      });
 
       await call("deleteAccount", alice);
 
@@ -315,7 +340,6 @@ describe("Cloud Functions", () => {
       for (const ref of [dataRef, privateRef, networkRef]) {
         strictEqual((await ref(alice.uid).get()).exists, false);
       }
-      deepStrictEqual(await profilePicture(alice.uid).exists(), [false]);
       strictEqual(await authUserExists(alice.uid), false);
     });
 

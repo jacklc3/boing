@@ -6,28 +6,29 @@ import {
   auth,
   dataRef,
   db,
+  deviceRef,
   nearbyRef,
   networkRef,
   positionRef,
   privateRef,
-  profilePicture,
   settingsRef,
 } from "./admin";
+import { devicesOf } from "./devices";
+import { pairsOf } from "./pairs";
 import { requireAuth, requireRecentSignIn } from "./validation";
 
-export async function deleteRecordsFor(uid: string): Promise<void> {
+async function deleteRecordsFor(uid: string): Promise<void> {
   const network = db.collection("network");
   const [friendOf, requestedBy, pairs, devices] = await Promise.all([
     network.where("friends", "array-contains", uid).get(),
     network.where("requests", "array-contains", uid).get(),
-    db.collection("pairs").where("users", "array-contains", uid).get(),
-    db.collection("devices").where("uid", "==", uid).get(),
+    pairsOf(uid),
+    devicesOf(uid),
   ]);
   const writer = db.bulkWriter();
   const others = new Set(
     [...friendOf.docs, ...requestedBy.docs].map((doc) => doc.id),
   );
-  others.delete(uid);
   for (const other of others) {
     writer.update(networkRef(other), {
       friends: FieldValue.arrayRemove(uid),
@@ -44,8 +45,8 @@ export async function deleteRecordsFor(uid: string): Promise<void> {
     }
     writer.delete(pair.ref);
   }
-  for (const device of devices.docs) {
-    writer.delete(device.ref);
+  for (const token of devices) {
+    writer.delete(deviceRef(token));
   }
   for (const ref of [
     dataRef(uid),
@@ -58,7 +59,6 @@ export async function deleteRecordsFor(uid: string): Promise<void> {
     writer.delete(ref);
   }
   await writer.close();
-  await profilePicture(uid).delete({ ignoreNotFound: true });
 }
 
 export const deleteAccount = onCall(async (request) => {
@@ -84,8 +84,6 @@ export const ensureUserRecords = onCall(async (request) => {
     }
     if (!data.exists) {
       tx.set(data.ref, displayName ? { name: displayName } : {});
-    } else if (data.get("name") === undefined && displayName) {
-      tx.update(data.ref, { name: displayName });
     }
   });
 });
