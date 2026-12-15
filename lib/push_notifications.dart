@@ -15,6 +15,16 @@ String? friendOf(RemoteMessage message) {
     : null;
 }
 
+const Duration registrationRefresh = Duration(days: 1);
+
+typedef Registration = ({String token, DateTime time});
+
+bool needsRegistration(Registration? last, String token, DateTime now) {
+  return last == null
+    || last.token != token
+    || now.difference(last.time) >= registrationRefresh;
+}
+
 class PushNotifications {
   PushNotifications._();
 
@@ -23,6 +33,8 @@ class PushNotifications {
   final FirebaseMessaging messaging = FirebaseMessaging.instance;
   final List<StreamSubscription<dynamic>> subscriptions = [];
   String? token;
+  Registration? registered;
+  bool allowed = false;
 
   Future<void> start(BuildContext context) async {
     if (subscriptions.isNotEmpty) {
@@ -42,12 +54,24 @@ class PushNotifications {
     }
     try {
       if (context.mounted && await askPermission(context)) {
+        allowed = true;
         subscriptions.add(messaging.onTokenRefresh.listen(registerDevice,
           onError: (Object e) => log(e.toString())));
-        final current = await messaging.getToken();
-        if (current != null) {
-          await registerDevice(current);
-        }
+        await refresh();
+      }
+    } catch (e) {
+      log(e.toString());
+    }
+  }
+
+  Future<void> refresh() async {
+    if (!allowed) {
+      return;
+    }
+    try {
+      final current = await messaging.getToken();
+      if (current != null) {
+        await registerDevice(current);
       }
     } catch (e) {
       log(e.toString());
@@ -71,6 +95,8 @@ class PushNotifications {
     await Future.wait(subscriptions.map((sub) => sub.cancel()));
     subscriptions.clear();
     token = null;
+    registered = null;
+    allowed = false;
     try {
       await messaging.deleteToken();
     } catch (e) {
@@ -80,9 +106,13 @@ class PushNotifications {
 
   Future<void> registerDevice(String newToken) async {
     token = newToken;
+    if (!needsRegistration(registered, newToken, DateTime.now())) {
+      return;
+    }
     try {
       await functions.httpsCallable("registerDevice")
         .call({"token": newToken});
+      registered = (token: newToken, time: DateTime.now());
     } catch (e) {
       log(e.toString());
     }

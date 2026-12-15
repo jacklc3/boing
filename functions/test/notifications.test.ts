@@ -1,4 +1,5 @@
 import { deepStrictEqual, strictEqual } from "node:assert/strict";
+import { FirebaseError } from "firebase-admin/app";
 import { Timestamp } from "firebase-admin/firestore";
 
 import {
@@ -11,7 +12,14 @@ import {
 } from "../src/admin";
 import { removeStaleDevices } from "../src/devices";
 import { Meeting, notifyMeeting } from "../src/notifications";
-import { multicastMessage, Notification, Sender } from "../src/sender";
+import {
+  failureDetails,
+  isUnregistered,
+  multicastMessage,
+  Notification,
+  Sender,
+  sendFailures,
+} from "../src/sender";
 import {
   call,
   clearFirestore,
@@ -31,11 +39,12 @@ interface Sent {
 class FakeSender implements Sender {
   sent: Sent[] = [];
 
-  constructor(private unregistered: string[] = []) {}
+  constructor(private failing: Record<string, string> = {}) {}
 
   async send(tokens: string[], { body, tag, data }: Notification) {
     this.sent.push({ tokens: [...tokens].sort(), body, tag, data });
-    return tokens.filter((token) => this.unregistered.includes(token));
+    return tokens.filter((token) => token in this.failing)
+      .map((token) => ({ token, code: this.failing[token], message: "" }));
   }
 }
 
@@ -163,6 +172,55 @@ describe("Notifications", () => {
           },
         });
       });
+
+    it("reports each failed token with its code and message", () => {
+      const error = (code: string) =>
+        ({ code, message: `${code} happened` }) as FirebaseError;
+      deepStrictEqual(sendFailures(["token-1", "token-2", "token-3"], [
+        { success: false, error: error("messaging/unavailable") },
+        { success: true, messageId: "sent" },
+        {
+          success: false,
+          error: error("messaging/invalid-registration-token"),
+        },
+      ]), [
+        {
+          token: "token-1",
+          code: "messaging/unavailable",
+          message: "messaging/unavailable happened",
+        },
+        {
+          token: "token-3",
+          code: "messaging/invalid-registration-token",
+          message: "messaging/invalid-registration-token happened",
+        },
+      ]);
+    });
+
+    it("prunes only unregistered or invalid tokens", () => {
+      const failure = (code: string) => ({ token: "t", code, message: "" });
+      for (const code of ["messaging/registration-token-not-registered",
+        "messaging/invalid-registration-token"]) {
+        strictEqual(isUnregistered(failure(code)), true);
+      }
+      for (const code of ["messaging/unavailable", "messaging/invalid-argument",
+        "messaging/internal-error", "messaging/third-party-auth-error"]) {
+        strictEqual(isUnregistered(failure(code)), false);
+      }
+    });
+
+    it("logs failures with only the start of the token", () => {
+      deepStrictEqual(failureDetails("alice", {
+        token: "abcdefgh:APA91bSecretRest",
+        code: "messaging/unavailable",
+        message: "Try later",
+      }), {
+        uid: "alice",
+        token: "abcdefgh",
+        code: "messaging/unavailable",
+        message: "Try later",
+      });
+    });
   });
 
   describe("notifyMeeting", () => {
@@ -239,9 +297,12 @@ describe("Notifications", () => {
           ["A friend is in Oxford, UK too"]);
       });
 
-    it("prunes devices FCM reports as unregistered", async () => {
+    it("prunes only devices FCM reports as unregistered", async () => {
       await call("registerDevice", alice, { token: tokenOf(alice, "old") });
-      const sender = new FakeSender([tokenOf(alice, "old")]);
+      const sender = new FakeSender({
+        [tokenOf(alice, "old")]: "messaging/registration-token-not-registered",
+        [tokenOf(alice)]: "messaging/unavailable",
+      });
       await notifyMeeting({
         a: member(alice, "Oxford, UK"),
         b: member(bob, "Oxford, UK"),

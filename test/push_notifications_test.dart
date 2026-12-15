@@ -16,4 +16,26 @@ void main() {
     expect(friendOf(const RemoteMessage(
       data: {'type': 'together', 'uid': ''})), isNull);
   });
+
+  group('needsRegistration', () {
+    final now = DateTime(2026, 12, 15, 12);
+
+    test('registers a token never registered', () {
+      expect(needsRegistration(null, 'token', now), isTrue);
+    });
+
+    test('skips a token registered within a day', () {
+      final last =
+        (token: 'token', time: now.subtract(const Duration(hours: 23)));
+      expect(needsRegistration(last, 'token', now), isFalse);
+    });
+
+    test('registers again after a day or for a new token', () {
+      final last =
+        (token: 'token', time: now.subtract(const Duration(days: 1)));
+      expect(needsRegistration(last, 'token', now), isTrue);
+      final recent = (token: 'old', time: now);
+      expect(needsRegistration(recent, 'token', now), isTrue);
+    });
+  });
 }

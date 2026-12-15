@@ -69,7 +69,11 @@ class HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && locationTimer != null) {
+    if (state != AppLifecycleState.resumed) {
+      return;
+    }
+    PushNotifications.instance.refresh();
+    if (locationTimer != null) {
       reportLocation();
     }
   }

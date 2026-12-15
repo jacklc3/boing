@@ -92,7 +92,7 @@ export async function updatePair(a: string, b: string, sender: Sender) {
   const meeting = await evaluatePair(a, b);
   if (meeting) {
     await notifyMeeting(meeting, sender).catch((error) =>
-      logger.error("Failed to notify a meeting", { a, b, error }));
+      logger.error("Failed to notify a meeting", error, { a, b }));
   }
 }
 

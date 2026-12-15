@@ -1,7 +1,9 @@
+import { logger } from "firebase-functions/v2";
+
 import { dataRef, db } from "./admin";
 import { devicesOf, removeDevices } from "./devices";
 import { MutedPlace, Presence, shouldNotify } from "./proximity";
-import { Sender } from "./sender";
+import { failureDetails, isUnregistered, Sender } from "./sender";
 
 export interface Member {
   uid: string;
@@ -23,13 +25,18 @@ async function notify(recipient: Member, friend: string, friendName: string,
   if (tokens.length === 0) {
     return;
   }
-  const unregistered = await sender.send(tokens, {
+  const failures = await sender.send(tokens, {
     title: "Boing!",
     body: `${friendName} is in ${recipient.presence.label} too`,
     tag: `together-${friend}`,
     data: { type: "together", uid: friend },
   });
-  await removeDevices(unregistered);
+  for (const failure of failures) {
+    logger.warn("Failed to send a notification",
+      failureDetails(recipient.uid, failure));
+  }
+  await removeDevices(failures.filter(isUnregistered)
+    .map(({ token }) => token));
 }
 
 export async function notifyMeeting({ a, b }: Meeting, sender: Sender) {
