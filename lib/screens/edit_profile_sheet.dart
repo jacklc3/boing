@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/profiles.dart';
@@ -55,8 +54,7 @@ class EditProfileSheetState extends State<EditProfileSheet> {
       nameError = null;
     });
     try {
-      await profiles.doc(widget.profile.uid).set(update,
-        SetOptions(merge: true));
+      await profiles.doc(widget.profile.uid).set(update);
       navigator.pop();
     } catch (e) {
       showMessage("Couldn't save your profile. Try again");
