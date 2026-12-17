@@ -83,6 +83,7 @@ class YouScreenState extends State<YouScreen> {
                       Section(
                         title: "Sharing",
                         child: CardList(children: [
+                          const BackgroundUpdatesRow(),
                           SwitchRow(
                             title: "Pause sharing",
                             subtitle: "Hide from friends and stop notifications",
@@ -90,7 +91,6 @@ class YouScreenState extends State<YouScreen> {
                             onChanged: (value) =>
                               saveSettings({"paused": value}),
                           ),
-                          const BackgroundUpdatesRow(),
                         ]),
                       ),
                       const SizedBox(height: 22),
