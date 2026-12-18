@@ -13,4 +13,5 @@ export {
   onPositionWritten,
   onSettingsWritten,
 } from "./positions";
+export { onReportCreated } from "./reports";
 export { deleteAccount, ensureUserRecords, resetQrId } from "./users";

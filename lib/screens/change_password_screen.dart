@@ -71,7 +71,7 @@ class ChangePasswordScreenState extends State<ChangePasswordScreen> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = authError(e, "Couldn't change your password. Try again");
+          error = authError(e, "Couldn't change your password. Try again.");
         });
       }
     }

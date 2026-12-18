@@ -36,6 +36,6 @@ String requestMessage(String result) {
     case "notBoing":
       return "That isn't a Boing code";
     default:
-      return "Couldn't send the request. Try again";
+      return "Couldn't send the request. Try again.";
   }
 }

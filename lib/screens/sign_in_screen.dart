@@ -138,7 +138,7 @@ class SignInScreenState extends State<SignInScreen> {
         password: passwordController.text);
       finish();
     } on FirebaseAuthException catch (e) {
-      finish(error: authError(e, "Couldn't sign in. Try again"));
+      finish(error: authError(e, "Couldn't sign in. Try again."));
     }
   }
 
@@ -152,7 +152,7 @@ class SignInScreenState extends State<SignInScreen> {
       finish();
     } on FirebaseAuthException catch (e) {
       finish(error: e.code == "canceled"
-        ? null : authError(e, "Couldn't sign in with Apple. Try again"));
+        ? null : authError(e, "Couldn't sign in with Apple. Try again."));
     }
   }
 
@@ -170,9 +170,9 @@ class SignInScreenState extends State<SignInScreen> {
       finish();
     } on GoogleSignInException catch (e) {
       finish(error: e.code == GoogleSignInExceptionCode.canceled
-        ? null : "Couldn't sign in with Google. Try again");
+        ? null : "Couldn't sign in with Google. Try again.");
     } on FirebaseAuthException catch (e) {
-      finish(error: authError(e, "Couldn't sign in with Google. Try again"));
+      finish(error: authError(e, "Couldn't sign in with Google. Try again."));
     }
   }
 }

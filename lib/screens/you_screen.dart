@@ -27,6 +27,7 @@ import 'authentication_layout.dart';
 import 'background_location_screen.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_sheet.dart';
+import 'report_sheet.dart';
 
 class YouScreen extends StatefulWidget {
   final ReportedPosition? position;
@@ -115,6 +116,10 @@ class YouScreenState extends State<YouScreen> {
                         MaterialPageRoute(builder: (BuildContext context) =>
                           const ChangePasswordScreen())),
                     ),
+                  ActionRow(
+                    title: "Report a concern",
+                    onTap: () => showReportSheet(context),
+                  ),
                   ActionRow(
                     title: "Privacy policy",
                     onTap: () => launchUrl(Uri.https(siteHost, "/privacy")),
@@ -424,13 +429,13 @@ Future<void> deleteAccount(BuildContext context, User user) async {
     await functions.httpsCallable("deleteAccount").call();
   } on FirebaseAuthException catch (e) {
     if (e.code != "canceled") {
-      showMessage(authError(e, "Couldn't delete your account. Try again"));
+      showMessage(authError(e, "Couldn't delete your account. Try again."));
     }
     return;
   } on FirebaseFunctionsException catch (e) {
     showMessage(e.code == "failed-precondition"
       ? "Please log out and log back in to delete your account"
-      : "Couldn't delete your account. Try again");
+      : "Couldn't delete your account. Try again.");
     return;
   }
   await PushNotifications.instance.stop();

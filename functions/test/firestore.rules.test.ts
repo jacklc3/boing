@@ -360,6 +360,51 @@ describe("Firestore rules", () => {
     });
   });
 
+  describe("reports", () => {
+    const report = (extra: Record<string, unknown> = {}) => ({
+      from: "alice",
+      about: "bob",
+      message: "Something worrying",
+      time: serverTimestamp(),
+      ...extra,
+    });
+
+    it("can be created by the signed-in reporter", async () => {
+      await assertSucceeds(setDoc(doc(as("alice"), "reports/r1"), report()));
+      const { about: _about, ...general } = report();
+      await assertSucceeds(setDoc(doc(as("alice"), "reports/r2"), general));
+    });
+
+    it("must come from the reporter with a valid message", async () => {
+      await assertFails(setDoc(doc(anonymous(), "reports/r1"), report()));
+      await assertFails(setDoc(doc(as("alice"), "reports/r1"),
+        report({ from: "bob" })));
+      await assertFails(setDoc(doc(as("alice"), "reports/r1"),
+        report({ message: "" })));
+      await assertFails(setDoc(doc(as("alice"), "reports/r1"),
+        report({ message: "a".repeat(1001) })));
+      await assertFails(setDoc(doc(as("alice"), "reports/r1"),
+        report({ time: Timestamp.fromMillis(0) })));
+      await assertFails(setDoc(doc(as("alice"), "reports/r1"),
+        report({ extra: true })));
+    });
+
+    it("cannot be read, changed or deleted by clients", async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), "reports/r1"), {
+          from: "alice",
+          message: "Something worrying",
+          time: Timestamp.now(),
+        });
+      });
+      await assertFails(getDoc(doc(as("alice"), "reports/r1")));
+      await assertFails(getDocs(collection(as("alice"), "reports")));
+      await assertFails(updateDoc(doc(as("alice"), "reports/r1"),
+        { message: "Changed" }));
+      await assertFails(deleteDoc(doc(as("alice"), "reports/r1")));
+    });
+  });
+
   describe("pairs", () => {
     it("cannot be read or written by clients", async () => {
       await assertFails(getDoc(doc(as("alice"), "pairs/alice_bob")));

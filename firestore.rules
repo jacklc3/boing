@@ -99,6 +99,19 @@ service cloud.firestore {
         && isValidSettings(request.resource.data);
     }
 
+    match /reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll(['from', 'message', 'time'])
+        && request.resource.data.keys()
+          .hasOnly(['from', 'about', 'message', 'time'])
+        && request.resource.data.from == request.auth.uid
+        && isStringOrAbsent(request.resource.data, 'about', 128)
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 1000
+        && request.resource.data.time == request.time;
+    }
+
     match /nearby/{uid} {
       allow read: if isOwner(uid);
     }

@@ -94,7 +94,7 @@ class AddFriendScreenState extends State<AddFriendScreen> {
       await functions.httpsCallable("resetQrId").call();
       showMessage("New code ready");
     } catch (e) {
-      showMessage("Couldn't get a new code. Try again");
+      showMessage("Couldn't get a new code. Try again.");
     }
   }
 
@@ -112,11 +112,13 @@ class AddFriendScreenState extends State<AddFriendScreen> {
                 const SizedBox(width: 12),
                 Expanded(child: Text("Add friends",
                   style: Theme.of(context).textTheme.headlineMedium)),
-                MoreButton(
-                  icon: Icons.refresh_rounded,
-                  label: "Get a new code",
-                  onSelected: reset,
-                ),
+                MoreButton(items: [
+                  MoreItem(
+                    icon: Icons.refresh_rounded,
+                    label: "Get a new code",
+                    onSelected: reset,
+                  ),
+                ]),
               ]),
               const SizedBox(height: 18),
               SegmentedTabs(

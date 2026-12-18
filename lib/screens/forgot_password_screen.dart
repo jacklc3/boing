@@ -46,7 +46,7 @@ class ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = authError(e, "Couldn't send the email. Try again");
+          error = authError(e, "Couldn't send the email. Try again.");
         });
       }
     }

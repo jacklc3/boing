@@ -1,6 +1,8 @@
 import 'package:boing/data/profiles.dart';
+import 'package:boing/data/reports.dart';
 import 'package:boing/screens/add_friend_screen.dart';
 import 'package:boing/screens/edit_profile_sheet.dart';
+import 'package:boing/screens/report_sheet.dart';
 import 'package:boing/screens/authentication_layout.dart';
 import 'package:boing/screens/you_screen.dart';
 import 'package:boing/services/position_reporter.dart';
@@ -117,5 +119,36 @@ void main() {
       'Sign in failed'), 'Wrong email or password');
     expect(authError(FirebaseAuthException(code: 'other', message: 'Odd'),
       'Sign in failed'), 'Sign in failed');
+  });
+
+  test('reports are trimmed and only name who they are about when set', () {
+    expect(reportData(from: 'me', message: ' Help '),
+      {'from': 'me', 'message': 'Help'});
+    expect(reportData(from: 'me', about: 'alex', message: 'Rude'),
+      {'from': 'me', 'about': 'alex', 'message': 'Rude'});
+  });
+
+  testWidgets('report sheet needs a message before sending', (tester) async {
+    final sent = <String>[];
+    await tester.pumpWidget(app(ReportSheet(
+      onSend: (message) async => sent.add(message))));
+    expect(find.text('Report a concern'), findsOneWidget);
+    await tester.tap(find.text('Send report'));
+    await tester.pump();
+    expect(find.text('Tell us what happened'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('reporting a friend sends the message', (tester) async {
+    final sent = <String>[];
+    await tester.pumpWidget(app(ReportSheet(
+      about: const Profile('alex', name: 'Alex'),
+      onSend: (message) async => sent.add(message))));
+    expect(find.text('Report Alex'), findsOneWidget);
+    expect(find.textContaining('a concern with Alex'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '  Sent me spam  ');
+    await tester.tap(find.text('Send report'));
+    await tester.pump();
+    expect(sent, ['Sent me spam']);
   });
 }

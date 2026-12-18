@@ -20,6 +20,6 @@ void main() {
     expect(requestMessage('added'), 'Friend request sent');
     expect(requestMessage('self'), "That's your own code");
     expect(requestMessage('notFound'), 'No one has that code');
-    expect(requestMessage('failed'), "Couldn't send the request. Try again");
+    expect(requestMessage('failed'), "Couldn't send the request. Try again.");
   });
 }

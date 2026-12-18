@@ -87,7 +87,7 @@ String authError(FirebaseAuthException e, String fallback) {
     case "requires-recent-login":
       return "Please log out and log back in, then try again";
     case "too-many-requests":
-      return "Too many attempts. Try again in a few minutes";
+      return "Too many attempts. Try again in a few minutes.";
     case "network-request-failed":
       return "Check your internet connection";
     default:

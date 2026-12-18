@@ -68,32 +68,40 @@ class CircleBackButton extends StatelessWidget {
   }
 }
 
-class MoreButton extends StatelessWidget {
+class MoreItem {
   final IconData icon;
   final String label;
   final VoidCallback onSelected;
   final bool danger;
 
-  const MoreButton({super.key, required this.icon, required this.label,
+  const MoreItem({required this.icon, required this.label,
     required this.onSelected, this.danger = false});
+
+  Color get color => danger ? BoingColors.danger : BoingColors.ink;
+}
+
+class MoreButton extends StatelessWidget {
+  final List<MoreItem> items;
+
+  const MoreButton({super.key, required this.items});
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? BoingColors.danger : BoingColors.ink;
     return PopupMenuButton<void>(
       tooltip: "More",
       style: circleIcon,
       offset: const Offset(0, 8),
       icon: const Icon(Icons.more_horiz_rounded),
       itemBuilder: (context) => [
-        PopupMenuItem(
-          onTap: onSelected,
-          child: Row(children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(width: 12),
-            Text(label, style: TextStyle(color: color)),
-          ]),
-        ),
+        for (final item in items)
+          PopupMenuItem(
+            onTap: item.onSelected,
+            child: Row(children: [
+              Icon(item.icon, size: 20, color: item.color),
+              const SizedBox(width: 12),
+              Text(item.label, style: TextStyle(color: item.color)),
+            ]),
+          ),
       ],
     );
   }

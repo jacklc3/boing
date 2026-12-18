@@ -57,7 +57,7 @@ class EditProfileSheetState extends State<EditProfileSheet> {
       await profiles.doc(widget.profile.uid).set(update);
       navigator.pop();
     } catch (e) {
-      showMessage("Couldn't save your profile. Try again");
+      showMessage("Couldn't save your profile. Try again.");
       if (mounted) {
         setState(() { saving = false; });
       }

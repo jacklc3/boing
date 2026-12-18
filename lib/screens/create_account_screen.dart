@@ -51,7 +51,7 @@ class CreateAccountScreenState extends State<CreateAccountScreen> {
     } on FirebaseAuthException catch (e) {
       if (mounted) {
         setState(() {
-          validationMessage = authError(e, "Couldn't create your account. Try again");
+          validationMessage = authError(e, "Couldn't create your account. Try again.");
           busy = false;
         });
       }

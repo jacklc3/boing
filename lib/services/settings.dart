@@ -11,6 +11,6 @@ Future<void> saveSettings(Map<String, Object> data) async {
   try {
     await settingsDoc.set(data, SetOptions(merge: true));
   } catch (e) {
-    showMessage("Couldn't save your settings. Try again");
+    showMessage("Couldn't save your settings. Try again.");
   }
 }

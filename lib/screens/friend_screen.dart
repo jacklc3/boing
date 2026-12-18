@@ -13,6 +13,7 @@ import '../widgets/chips.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/minute_ticker.dart';
 import '../widgets/sheets.dart';
+import 'report_sheet.dart';
 
 class FriendScreen extends StatefulWidget {
   final String uid;
@@ -49,12 +50,20 @@ class FriendScreenState extends State<FriendScreen> {
                   Row(children: [
                     const CircleBackButton(),
                     const Spacer(),
-                    MoreButton(
-                      icon: Icons.person_remove_outlined,
-                      label: "Remove friend",
-                      danger: true,
-                      onSelected: () => remove(friend),
-                    ),
+                    MoreButton(items: [
+                      MoreItem(
+                        icon: Icons.flag_outlined,
+                        label: "Report",
+                        onSelected: () =>
+                          showReportSheet(context, about: friend),
+                      ),
+                      MoreItem(
+                        icon: Icons.person_remove_outlined,
+                        label: "Remove friend",
+                        danger: true,
+                        onSelected: () => remove(friend),
+                      ),
+                    ]),
                   ]),
                   Expanded(child: SingleChildScrollView(
                     padding: const EdgeInsets.only(top: 24, bottom: 24),
@@ -84,7 +93,7 @@ class FriendScreenState extends State<FriendScreen> {
       await functions.httpsCallable("removeFriend").call({"uid": widget.uid});
       navigator.pop();
     } catch (e) {
-      showMessage("Couldn't remove this friend. Try again");
+      showMessage("Couldn't remove this friend. Try again.");
     }
   }
 }
